@@ -164,8 +164,27 @@ example_rtos_devices()
         run rtos/devices $OUT/rtos-devices $OUT/rtos-blinker.wasm $OUT/rtos-button.wasm
 }
 
+# Programs for wasm-rtos, a topic each, on a pretend board with every kind of device (programs/board.c);
+# the card it mounts at /sd is a tar of programs/sd with the child program built into it.
+example_programs()
+{
+    local P=programs O=$OUT/programs
+    mkdir -p $O/sd/apps
+    program wasi $P/sd/apps/child.c $O/sd/apps/child.wasm && cp $P/sd/hello.txt $O/sd/ &&
+        (cd $O/sd && COPYFILE_DISABLE=1 tar -cf ../sd.tar hello.txt apps/child.wasm) &&
+        kernel_host $P/board.c -o $O/board || return 1
+    for names in hello wait timers "sensor logger" spawn pins display input i2c spi analog pwm uart pulse onewire counter; do
+        local wasms=()
+        for name in $names; do
+            program wasi $P/$name.c $O/$name.wasm || return 1
+            wasms+=("$O/$name.wasm")
+        done
+        run "programs/${names// /+}" $O/board $O/sd.tar "${wasms[@]}"
+    done
+}
+
 mkdir -p $OUT
-all="vm_hello vm_host_call vm_slices vm_wasi mini_os mini_os_avr rtos_tasks rtos_devices rtos_dylink"
+all="vm_hello vm_host_call vm_slices vm_wasi mini_os mini_os_avr rtos_tasks rtos_devices rtos_dylink programs"
 for e in ${@:-$all}; do
     e=${e//\//_}
     e=${e//-/_}
