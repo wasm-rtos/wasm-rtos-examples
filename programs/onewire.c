@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "wasm-rtos.h"
+#include "wasm-rtos-devices.h"
 
 WR_APP_NAME("onewire");
 

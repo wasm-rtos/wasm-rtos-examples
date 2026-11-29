@@ -4,3 +4,6 @@
 [submodule "wasm-rtos-dylink"]
 	path = wasm-rtos-dylink
 	url = https://github.com/wasm-rtos/wasm-rtos-dylink
+[submodule "wasm-rtos-libraries"]
+	path = wasm-rtos-libraries
+	url = https://github.com/wasm-rtos/wasm-rtos-libraries

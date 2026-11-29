@@ -1,5 +1,6 @@
 /* A GC9A01 panel on "spi0": commands with DC low, their bytes with DC high. */
 #include "wasm-rtos.h"
+#include "wasm-rtos-devices.h"
 
 WR_APP_NAME("spi");
 
