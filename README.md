@@ -71,6 +71,61 @@ rtos/devices
    ...
 ```
 
+## Programs, a topic each
+
+Programs for wasm-rtos, one for each part of what a program can call
+([the list of calls](https://github.com/wasm-rtos/wasm-rtos#programs)).
+They run on [`programs/board.c`](programs/board.c), a pretend board with
+every kind of device and a world that presses its button, turns its bezel
+and spins its encoder at set times, so each run prints the same. Its
+devices have the names and chips of the browser simulator at
+<https://wasm-rtos.github.io>: the programs marked in the last column use
+only what it has (its dev board, or its watch for `input`), so their
+`.wasm` can be dropped on the page.
+
+| Program | Shows | Simulator |
+|---|---|---|
+| [`hello`](programs/hello.c) | `printf`, time, sleeping, a file from the card | yes |
+| [`wait`](programs/wait.c) | waiting for a button and a timer at once | yes |
+| [`timers`](programs/timers.c) | a periodic timer and a one-shot | yes |
+| [`sensor`](programs/sensor.c) + [`logger`](programs/logger.c) | two programs: a named queue, a mutex, an event group | yes |
+| [`spawn`](programs/spawn.c) | starting [`/sd/apps/child.wasm`](programs/sd/apps/child.c) with arguments, its exit code | with the child on the card |
+| [`pins`](programs/pins.c) | the LED lit while the button is held | yes |
+| [`display`](programs/display.c) | drawing on a display by rectangles | yes |
+| [`input`](programs/input.c) | a bezel and buttons, as on a watch | yes (watch) |
+| [`i2c`](programs/i2c.c) | an LM75 temperature sensor, a register read | yes |
+| [`spi`](programs/spi.c) | commands and pixels to a GC9A01 panel | yes |
+| [`analog`](programs/analog.c) | an analog input in millivolts, an analog output | |
+| [`pwm`](programs/pwm.c) | the LED faded in | |
+| [`uart`](programs/uart.c) | a line out of a serial port and back | |
+| [`pulse`](programs/pulse.c) | eight addressable LEDs (WS2812) | |
+| [`onewire`](programs/onewire.c) | DS18B20 sensors found by a search and read | |
+| [`counter`](programs/counter.c) | an encoder counted by hardware, waited for | |
+
+What some of them print, from CI:
+
+```
+programs/sensor+logger
+    0 ms  logger: reading 1, taken at 0 ms
+    3 ms  logger: reading 4, taken at 3 ms
+    ...
+   15 ms  logger: the sensor is done
+
+programs/display
+    0 ms  board: display "main"
+          |################################|
+          |#                              #|
+          |#   ########                   #|
+          |#   ########        ##         #|
+          |#   ########                   #|
+          |#   ########                   #|
+          |#                              #|
+          |################################|
+
+programs/onewire
+    0 ms  onewire: sensor f200123456000028: 21.500 C
+```
+
 ## Running them
 
 ```sh
