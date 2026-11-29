@@ -99,6 +99,8 @@ int main(int argc, char** argv)
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmRuntime* runtime;
+    /* The program's store (vm decision 25): its runtime, module, instance and memory go with it. */
+    WmStore* store = wm_store_new(NULL);
     WmExtern entry;
     WmResult r;
     uint32_t result = 0;
@@ -111,11 +113,11 @@ int main(int argc, char** argv)
     hw_gpio_add_pin("led", LED, HW_GPIO_CAN_OUTPUT, 0);
     hw_gpio_add_pin("button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0);
 
-    runtime = wm_runtime_new(1024, 16);
+    runtime = wm_runtime_new(store, 1024, 16);
     if (!bytes)
         return printf("no program\n"), 1;
-    if ((r = wm_module_load(&module, bytes, size)) ||
-        (r = wm_instantiate(&instance, module, runtime, resolve, NULL)) ||
+    if ((r = wm_module_load(&module, store, bytes, size)) ||
+        (r = wm_instance_new(&instance, store, module, runtime, resolve, NULL)) ||
         (r = wm_instance_export(instance, "app_main", 8, &entry)))
     {
         printf("load: %s\n", r);
@@ -134,9 +136,7 @@ int main(int argc, char** argv)
     hw_single_leave(1);
     printf("blink: %s, result %d (presses), led on %u times, %lu slices\n", r ? r : "ended", (int)result, g_led_on,
            slices);
-    wm_instance_free(instance);
-    wm_module_free(module);
-    wm_runtime_free(runtime);
+    wm_store_free(store);
     hw_single_shutdown();
     wm_wasi_free();
     free(bytes);

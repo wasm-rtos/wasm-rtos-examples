@@ -21,6 +21,7 @@ enum
 typedef struct Task
 {
     int id;
+    WmStore* store; /* each task's own: its runtime, instance and memory */
     WmRuntime* runtime;
     WmInstance* instance;
     WmFunc *say, *sleep, *run;
@@ -66,7 +67,7 @@ int main(int argc, char** argv)
     int left = TASKS;
     WmResult r;
 
-    if (!bytes || (r = wm_module_load(&module, bytes, size))) /* one module, loaded once */
+    if (!bytes || (r = wm_module_load(&module, NULL, bytes, size))) /* one module, loaded once: the engine's, shared */
         return printf("load: %s\n", bytes ? r : "no program"), 1;
     for (int i = 0; i < TASKS; ++i) /* two instances of it, each on its own runtime */
     {
@@ -74,10 +75,11 @@ int main(int argc, char** argv)
         WmExtern run;
         memset(t, 0, sizeof(*t));
         t->id = i + 1;
-        t->runtime = wm_runtime_new(8 * 1024, 64);
+        t->store = wm_store_new(t);
+        t->runtime = wm_runtime_new(t->store, 8 * 1024, 64);
         t->say = wm_host_function_new(i32, 1, NULL, 0, say, t);
         t->sleep = wm_host_function_new(i32, 1, NULL, 0, sleep_ms, t);
-        if ((r = wm_instantiate(&t->instance, module, t->runtime, resolve, t)) ||
+        if ((r = wm_instance_new(&t->instance, t->store, module, t->runtime, resolve, t)) ||
             (r = wm_instance_export(t->instance, "run", 3, &run)))
             return printf("instantiate: %s\n", r), 1;
         t->run = run.as.func;
@@ -111,12 +113,11 @@ int main(int argc, char** argv)
 
     for (int i = 0; i < TASKS; ++i)
     {
-        wm_instance_free(tasks[i].instance);
+        wm_store_free(tasks[i].store);
         wm_host_function_free(tasks[i].say);
         wm_host_function_free(tasks[i].sleep);
-        wm_runtime_free(tasks[i].runtime);
     }
-    wm_module_free(module);
+    wm_module_free(module); /* after its last instance */
     free(bytes);
     return 0;
 }

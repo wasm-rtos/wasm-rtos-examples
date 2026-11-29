@@ -66,13 +66,14 @@ int main(int argc, char** argv)
 {
     uint32_t size = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
-    WmRuntime* runtime = wm_runtime_new(64 * 1024, 256);
+    WmStore* store = wm_store_new(NULL);
+    WmRuntime* runtime = wm_runtime_new(store, 64 * 1024, 256);
     WmInstance* instance = NULL;
     WmExtern start;
     WmResult r;
 
-    if (!bytes || (r = wm_module_load(&g_module, bytes, size)) ||
-        (r = wm_instantiate(&instance, g_module, runtime, resolve, NULL)) ||
+    if (!bytes || (r = wm_module_load(&g_module, store, bytes, size)) ||
+        (r = wm_instance_new(&instance, store, g_module, runtime, resolve, NULL)) ||
         (r = wm_instance_export(instance, "_start", 6, &start)))
         return printf("load: %s\n", bytes ? r : "no program"), 1;
     r = wm_call(runtime, start.as.func, NULL, NULL); /* _start runs main */
@@ -80,9 +81,7 @@ int main(int argc, char** argv)
         return printf("trap: %s\n", r), 1;
     printf("host: the program ended with code %u\n", r ? g_exit_code : 0);
 
-    wm_instance_free(instance);
-    wm_module_free(g_module);
-    wm_runtime_free(runtime);
+    wm_store_free(store);
     wm_wasi_free();
     free(bytes);
     return 0;

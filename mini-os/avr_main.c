@@ -28,7 +28,9 @@ int main(void)
     static const HwGpioPort gpio = {0, pin_configure, pin_write, pin_read};
     WmModule* module;
     WmInstance* instance;
-    WmRuntime* runtime = wm_runtime_new(256, 8);
+    /* The program's store (vm decision 25): its runtime, module, instance and memory. */
+    WmStore* store = wm_store_new(0);
+    WmRuntime* runtime = wm_runtime_new(store, 256, 8);
     WmExtern entry;
     uint32_t result = 0;
     WmResult r;
@@ -36,7 +38,8 @@ int main(void)
     hw_gpio_port_set(&gpio);
     hw_gpio_add_pin("led", 13, HW_GPIO_CAN_OUTPUT, 0);
     hw_gpio_add_pin("button", 2, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0);
-    if (wm_module_load(&module, program_wasm, program_wasm_len) || wm_instantiate(&instance, module, runtime, resolve, 0) ||
+    if (wm_module_load(&module, store, program_wasm, program_wasm_len) ||
+        wm_instance_new(&instance, store, module, runtime, resolve, 0) ||
         wm_instance_export(instance, "app_main", 8, &entry))
         return 1;
     hw_single_enter(1, runtime, wm_instance_memory(instance));

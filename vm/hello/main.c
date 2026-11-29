@@ -11,7 +11,8 @@ int main(int argc, char** argv)
 {
     uint32_t size = 0, args[2] = {2, 3}, result = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
-    WmRuntime* runtime = wm_runtime_new(16 * 1024, 256); /* a stack of values and frames, for calls */
+    WmStore* store = wm_store_new(NULL);                         /* what the program makes is the store's */
+    WmRuntime* runtime = wm_runtime_new(store, 16 * 1024, 256); /* a stack of values and frames, for calls */
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmExtern add, fib;
@@ -19,8 +20,8 @@ int main(int argc, char** argv)
 
     if (!bytes)
         return printf("no program\n"), 1;
-    if ((r = wm_module_load(&module, bytes, size)) ||                   /* parse and check */
-        (r = wm_instantiate(&instance, module, runtime, NULL, NULL)) || /* memory, globals: a running copy */
+    if ((r = wm_module_load(&module, store, bytes, size)) ||                   /* parse and check */
+        (r = wm_instance_new(&instance, store, module, runtime, NULL, NULL)) || /* memory, globals: a running copy */
         (r = wm_instance_export(instance, "add", 3, &add)) || (r = wm_instance_export(instance, "fib", 3, &fib)))
         return printf("load: %s\n", r), 1;
 
@@ -32,9 +33,7 @@ int main(int argc, char** argv)
         return printf("fib: %s\n", r), 1;
     printf("fib(20) = %u\n", result);
 
-    wm_instance_free(instance);
-    wm_module_free(module);
-    wm_runtime_free(runtime);
+    wm_store_free(store); /* the runtime, module, instance and memory together */
     free(bytes);
     return result != 6765;
 }
