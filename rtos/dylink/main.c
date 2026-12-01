@@ -58,7 +58,7 @@ int main(int argc, char** argv)
     OsTaskHandle a, b, saved, again;
     uint8_t* image;
 
-    if (!program || !library || os_init() != OS_STATUS_OK)
+    if (!program || !library || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
         return printf("no program or library\n"), 1;
     os_output_port_set(&output);
     os_dylink_add();                                         /* the loader joins the kernel */

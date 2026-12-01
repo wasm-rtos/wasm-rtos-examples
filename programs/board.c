@@ -377,7 +377,8 @@ int main(int argc, char** argv)
     int running = 1, ok = 1;
 
     if (argc < 3 || argc > 10 || !(image = read_file(argv[1], &size)) || os_init() != OS_STATUS_OK ||
-        os_fs_tar_init(&sd, image, size) != OS_STATUS_OK || os_fs_mount("/sd", &os_fs_tar_driver, &sd) != OS_STATUS_OK)
+        os_import_add(&os_wasi) != OS_STATUS_OK || os_fs_tar_init(&sd, image, size) != OS_STATUS_OK ||
+        os_fs_mount("/sd", &os_fs_tar_driver, &sd) != OS_STATUS_OK)
         return printf("usage: board sd.tar program.wasm...\n"), 1;
     os_output_port_set(&output);
 
