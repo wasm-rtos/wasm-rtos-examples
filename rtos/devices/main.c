@@ -73,7 +73,7 @@ int main(int argc, char** argv)
     uint8_t *blinker_bytes = NULL, *button_bytes = NULL;
     OsTaskHandle blinker, button;
 
-    if (argc < 3 || os_init() != OS_STATUS_OK)
+    if (argc < 3 || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
         return printf("usage: rtos-devices blinker.wasm button.wasm\n"), 1;
     os_output_port_set(&output);
     hw_gpio_port_set(&gpio); /* the board: its pins, by name */

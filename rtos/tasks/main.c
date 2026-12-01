@@ -35,7 +35,7 @@ int main(int argc, char** argv)
     OsTaskHandle workers[2];
     int32_t next = 1, stops = 0;
 
-    if (!bytes || os_init() != OS_STATUS_OK)
+    if (!bytes || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
         return printf("no program\n"), 1;
     os_output_port_set(&output);
     os_queue_create(&numbers, sizeof(int32_t), 4);
