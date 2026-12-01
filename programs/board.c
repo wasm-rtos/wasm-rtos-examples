@@ -381,6 +381,8 @@ int main(int argc, char** argv)
         os_fs_mount("/sd", &os_fs_tar_driver, &sd) != OS_STATUS_OK)
         return printf("usage: board sd.tar program.wasm...\n"), 1;
     os_output_port_set(&output);
+    /* spawn starts a child from the card. */
+    os_processes_add();
 
     /* The board's devices, by the names programs ask for. */
     ok &= hw_gpio_port_set(&gpio) == HW_STATUS_OK;
