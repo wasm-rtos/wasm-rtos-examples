@@ -350,6 +350,7 @@ static void world(uint32_t ms)
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
     static const HwDisplayPort display = {NULL, display_write, display_fill, display_flush, NULL};
     static const HwI2cPort i2c = {NULL, i2c_transaction, NULL};

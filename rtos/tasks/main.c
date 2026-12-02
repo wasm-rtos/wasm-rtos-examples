@@ -28,6 +28,7 @@ static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* 
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     static const OsOutputPort output = {NULL, write_out};
     uint32_t size = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);

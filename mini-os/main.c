@@ -95,6 +95,7 @@ static WmResult resolve(void* context, const char* module, uint32_t module_lengt
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
     WmModule* module = NULL;
     WmInstance* instance = NULL;
