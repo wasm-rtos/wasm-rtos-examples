@@ -9,6 +9,7 @@
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     uint32_t size = 0, args[2] = {2, 3}, result = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
     WmStore* store = wm_store_new(NULL);                         /* what the program makes is the store's */

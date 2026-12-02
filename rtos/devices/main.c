@@ -68,6 +68,7 @@ static OsTaskHandle start(const char* path, uint8_t** bytes)
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
     static const OsOutputPort output = {NULL, write_out};
     uint8_t *blinker_bytes = NULL, *button_bytes = NULL;

@@ -51,6 +51,7 @@ static void run(OsTaskHandle a, OsTaskHandle b)
 
 int main(int argc, char** argv)
 {
+    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
     static const OsOutputPort output = {NULL, write_out};
     uint32_t program_size = 0, library_size = 0, written = 0;
     uint8_t* program = read_file(argc > 1 ? argv[1] : "program.wasm", &program_size);
