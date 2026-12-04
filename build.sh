@@ -13,7 +13,8 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 K=wasm-rtos            # the kernel; its vm/ and hw/ are the interpreter and the devices
-VM=$K/vm/source
+VM=$K/vm/source       # the interpreter, built
+VM_INCLUDE=$K/vm/include  # and what a host includes of it
 HW=$K/hw
 OUT=build
 CC="${CC:-cc}"
@@ -72,7 +73,7 @@ dylink()
     cat "$wasm.log"
     return 1
 }
-host() { "$CC" "${HOST_FLAGS[@]}" -I$VM "$@" -lm; }
+host() { "$CC" "${HOST_FLAGS[@]}" -I$VM_INCLUDE "$@" -lm; }
 kernel_host() { host -I$K -I$HW "$@" $K/*.c $HW/*.c $VM/*.c; }
 
 fail=0
@@ -135,7 +136,7 @@ example_mini_os_avr()
         sed 's/^unsigned char program_wasm\[\] = {/static const unsigned char program_wasm[] PROGMEM = {/; s/^unsigned int /static const unsigned int /' \
         > program.wasm.h) &&
         avr-gcc -mmcu=atmega2560 -Os -std=gnu99 -ffunction-sections -fdata-sections -DHW_HAS_SYSTEM=0 \
-            -DWM_HAS_VALIDATION=0 -DWM_HAS_I64=0 -DWM_HAS_REF_TYPES=0 -DWM_PROGRAM_IN_FLASH -I$VM -I$HW -I$OUT \
+            -DWM_HAS_VALIDATION=0 -DWM_HAS_I64=0 -DWM_HAS_REF_TYPES=0 -DWM_PROGRAM_IN_FLASH -I$VM_INCLUDE -I$HW -I$OUT \
             -Wl,--gc-sections mini-os/avr_main.c $HW/*.c $HW/single/*.c $VM/wm_*.c -o $OUT/mini-os.elf &&
         run "mini-os on AVR" avr-size $OUT/mini-os.elf
 }
