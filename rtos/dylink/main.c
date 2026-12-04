@@ -10,7 +10,7 @@
 #include <stdlib.h>
 
 #include "../../common/file.h"
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include "os_dylink.h"
 
 static uint32_t g_lines[8];

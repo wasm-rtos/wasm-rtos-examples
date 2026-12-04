@@ -16,9 +16,9 @@
 #include <string.h>
 
 #include "../common/file.h"
-#include "fs.h"
 #include "hw.h"
-#include "os.h"
+#include "wasm-rtos/fs.h"
+#include "wasm-rtos/os.h"
 
 enum
 {

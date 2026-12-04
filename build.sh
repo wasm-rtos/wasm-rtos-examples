@@ -12,9 +12,11 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-K=wasm-rtos            # the kernel; its vm/ and hw/ are the interpreter and the devices
-VM=$K/vm/source       # the interpreter, built
-VM_INCLUDE=$K/vm/include  # and what a host includes of it
+# The kernel; its vm/ and hw/ are the interpreter and the devices. Each has
+# include/ (what a host includes), source/ (built) and, for the kernel and
+# the devices, program/ (what programs include).
+K=wasm-rtos
+VM=$K/vm
 HW=$K/hw
 OUT=build
 CC="${CC:-cc}"
@@ -43,7 +45,7 @@ program()
     shift 3
     case $kind in
     plain) "$WASM_CC" --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--export-dynamic "$@" "$source" -o "$out" ;;
-    wasi) "$WASM_CC" --target=wasm32-wasip1 "${SYSROOT[@]}" -O2 -I$K/include -Iwasm-rtos-libraries/devices "$@" "$source" -o "$out" ;;
+    wasi) "$WASM_CC" --target=wasm32-wasip1 "${SYSROOT[@]}" -O2 -I$K/program -Iwasm-rtos-libraries/devices "$@" "$source" -o "$out" ;;
     esac 2>"$out.log" && { [ $SAVE = 1 ] && cp "$out" "$kept"; return 0; }
     if [ "$STRICT" != 1 ] && [ -s "$kept" ]; then
         echo "note  $source: not built here (no WebAssembly toolchain?), running the committed $kept"
@@ -73,8 +75,8 @@ dylink()
     cat "$wasm.log"
     return 1
 }
-host() { "$CC" "${HOST_FLAGS[@]}" -I$VM_INCLUDE "$@" -lm; }
-kernel_host() { host -I$K -I$HW "$@" $K/*.c $HW/*.c $VM/*.c; }
+host() { "$CC" "${HOST_FLAGS[@]}" -I$VM/include "$@" -lm; }
+kernel_host() { host -I$K/include -I$HW/include "$@" $K/source/*.c $HW/source/*.c $VM/source/*.c; }
 
 fail=0
 run() # name, then the command that runs it
@@ -94,37 +96,37 @@ run() # name, then the command that runs it
 example_vm_hello()
 {
     program plain vm/hello/program.c $OUT/vm-hello.wasm &&
-        host vm/hello/main.c $VM/*.c -o $OUT/vm-hello &&
+        host vm/hello/main.c $VM/source/*.c -o $OUT/vm-hello &&
         run vm/hello $OUT/vm-hello $OUT/vm-hello.wasm
 }
 
 example_vm_host_call()
 {
     program plain vm/host-call/program.c $OUT/vm-host-call.wasm -Wl,--allow-undefined &&
-        host vm/host-call/main.c $VM/*.c -o $OUT/vm-host-call &&
+        host vm/host-call/main.c $VM/source/*.c -o $OUT/vm-host-call &&
         run vm/host-call $OUT/vm-host-call $OUT/vm-host-call.wasm
 }
 
 example_vm_slices()
 {
     program plain vm/slices/program.c $OUT/vm-slices.wasm -Wl,--allow-undefined &&
-        host vm/slices/main.c $VM/*.c -o $OUT/vm-slices &&
+        host vm/slices/main.c $VM/source/*.c -o $OUT/vm-slices &&
         run vm/slices $OUT/vm-slices $OUT/vm-slices.wasm
 }
 
 example_vm_wasi()
 {
     program wasi vm/wasi/program.c $OUT/vm-wasi.wasm &&
-        host vm/wasi/main.c $VM/*.c -o $OUT/vm-wasi &&
+        host vm/wasi/main.c $VM/source/*.c -o $OUT/vm-wasi &&
         run vm/wasi $OUT/vm-wasi $OUT/vm-wasi.wasm
 }
 
 example_mini_os()
 {
     # Stack of 256 bytes and pages of one byte: the program fits a board with 8 KB of RAM.
-    program plain mini-os/program.c $OUT/mini-os.wasm -I$HW/include -Wl,--export=app_main \
+    program plain mini-os/program.c $OUT/mini-os.wasm -I$HW/program -Wl,--export=app_main \
         -Wl,-z,stack-size=256 -Wl,--page-size=1 &&
-        host -DHW_HAS_SYSTEM=0 -I$HW mini-os/main.c $HW/*.c $HW/single/*.c $VM/*.c -o $OUT/mini-os &&
+        host -DHW_HAS_SYSTEM=0 -I$HW/include mini-os/main.c $HW/source/*.c $HW/single/*.c $VM/source/*.c -o $OUT/mini-os &&
         run mini-os $OUT/mini-os $OUT/mini-os.wasm
 }
 
@@ -136,8 +138,8 @@ example_mini_os_avr()
         sed 's/^unsigned char program_wasm\[\] = {/static const unsigned char program_wasm[] PROGMEM = {/; s/^unsigned int /static const unsigned int /' \
         > program.wasm.h) &&
         avr-gcc -mmcu=atmega2560 -Os -std=gnu99 -ffunction-sections -fdata-sections -DHW_HAS_SYSTEM=0 \
-            -DWM_HAS_VALIDATION=0 -DWM_HAS_I64=0 -DWM_HAS_REF_TYPES=0 -DWM_PROGRAM_IN_FLASH -I$VM_INCLUDE -I$HW -I$OUT \
-            -Wl,--gc-sections mini-os/avr_main.c $HW/*.c $HW/single/*.c $VM/wm_*.c -o $OUT/mini-os.elf &&
+            -DWM_HAS_VALIDATION=0 -DWM_HAS_I64=0 -DWM_HAS_REF_TYPES=0 -DWM_PROGRAM_IN_FLASH -I$VM/include -I$HW/include -I$OUT \
+            -Wl,--gc-sections mini-os/avr_main.c $HW/source/*.c $HW/single/*.c $VM/source/wm_*.c -o $OUT/mini-os.elf &&
         run "mini-os on AVR" avr-size $OUT/mini-os.elf
 }
 
