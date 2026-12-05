@@ -154,7 +154,7 @@ test.
 - [wasm-rtos-hw](https://github.com/wasm-rtos/wasm-rtos-hw): every device,
   and how to write the port of a board.
 - [wasm-rtos](https://github.com/wasm-rtos/wasm-rtos): the kernel, the ABI
-  programs use (`include/wasm-rtos.h`, `docs/abi.md`) and porting it.
+  programs use (`program/wasm-rtos.h`, `docs/abi.md`) and porting it.
 - [wasm-rtos-dylink](https://github.com/wasm-rtos/wasm-rtos-dylink):
   `dylink.0` shared libraries, a loader of the kernel (`os_dylink_add`).
 

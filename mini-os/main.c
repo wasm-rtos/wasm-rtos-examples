@@ -12,7 +12,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "single/hw_host_single.h"
+#include "hw_host_single.h"
 #include "wm_wasi.h"
 #include "../common/file.h"
 

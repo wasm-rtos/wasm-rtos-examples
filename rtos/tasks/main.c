@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 #include "../../common/file.h"
-#include "os.h"
+#include "wasm-rtos/os.h"
 
 /* Output port: every line a program prints arrives with its task's id. */
 static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)

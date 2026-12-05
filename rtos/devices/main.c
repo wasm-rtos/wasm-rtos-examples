@@ -10,7 +10,7 @@
 
 #include "../../common/file.h"
 #include "hw.h"
-#include "os.h"
+#include "wasm-rtos/os.h"
 
 enum
 {
