@@ -156,7 +156,7 @@ test.
 - [wasm-rtos](https://github.com/wasm-rtos/wasm-rtos): the kernel, the ABI
   programs use (`program/wasm-rtos.h`, `docs/abi.md`) and porting it.
 - [wasm-rtos-dylink](https://github.com/wasm-rtos/wasm-rtos-dylink):
-  `dylink.0` shared libraries, a loader of the kernel (`os_dylink_add`).
+  `dylink.0` shared libraries, a loader of the kernel (`os_dylink_loader`).
 
 ## License
 

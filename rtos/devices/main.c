@@ -68,18 +68,21 @@ static OsTaskHandle start(const char* path, uint8_t** bytes)
 
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
-    static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
-    static const OsOutputPort output = {NULL, write_out};
+    static const HwGpioPort gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+    static const HwPin led_pin = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT, 0};
+    static const HwPin button_pin = {&hw_pin, "button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
+    static const OsOutputPort output = {&os_output_port, NULL, write_out};
+    /* The system: the kernel's parts, then the board: its pins, by name. */
+    static const WmPart* const parts[] = {
+        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &os_all_objects, &os_wasi.part, &output.part,
+        &gpio.part, &led_pin.part, &button_pin.part,
+    };
     uint8_t *blinker_bytes = NULL, *button_bytes = NULL;
     OsTaskHandle blinker, button;
 
-    if (argc < 3 || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
+    if (argc < 3 || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
         return printf("usage: rtos-devices blinker.wasm button.wasm\n"), 1;
-    os_output_port_set(&output);
-    hw_gpio_port_set(&gpio); /* the board: its pins, by name */
-    hw_gpio_add_pin("led", LED, HW_GPIO_CAN_OUTPUT, 0);
-    hw_gpio_add_pin("button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0);
     if (!(blinker = start(argv[1], &blinker_bytes)) || !(button = start(argv[2], &button_bytes)))
         return printf("could not start the programs\n"), 1;
 

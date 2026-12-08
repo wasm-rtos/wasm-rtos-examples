@@ -28,17 +28,19 @@ static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* 
 
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
-    static const OsOutputPort output = {NULL, write_out};
+    static const OsOutputPort output = {&os_output_port, NULL, write_out};
+    static const WmPart* const parts[] = {
+        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &os_all_objects, &os_wasi.part, &output.part,
+    };
     uint32_t size = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
     OsQueueHandle numbers = NULL;
     OsTaskHandle workers[2];
     int32_t next = 1, stops = 0;
 
-    if (!bytes || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
+    if (!bytes || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
         return printf("no program\n"), 1;
-    os_output_port_set(&output);
     os_queue_create(&numbers, sizeof(int32_t), 4);
     os_queue_set_name(numbers, "numbers"); /* programs open it by this name */
     for (int i = 0; i < 2; ++i)
