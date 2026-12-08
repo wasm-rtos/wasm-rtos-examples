@@ -348,72 +348,74 @@ static void world(uint32_t ms)
         g_watching = 0, hw_counter_event(0);
 }
 
+/* The board: its ports and what is on them, by the names programs ask for; a port before what needs it. */
+static const HwGpioPort g_gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+static const HwPin g_button = {&hw_pin, "button-a", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
+static const HwPin g_led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, 0};
+static const HwPin g_lcd_dc = {&hw_pin, "lcd-dc", LCD_DC, HW_GPIO_CAN_OUTPUT, 0};
+static const HwPin g_lcd_cs = {&hw_pin, "lcd-cs", LCD_CS, HW_GPIO_CAN_OUTPUT, 0};
+static const HwPin g_leds = {&hw_pin, "leds", STRIP, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0};
+static const HwDisplayPort g_display = {&hw_display_port, NULL, display_write, display_fill, display_flush, NULL};
+static const HwDisplayInfo g_screen_info = {WIDTH, HEIGHT, HW_DISPLAY_RECTANGLE, HW_DISPLAY_MONO1, 0,
+                                            HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_MONO1), 0, 0, 1};
+static const HwDisplay g_screen = {&hw_display, "main", 0, &g_screen_info};
+static const HwInputInfo g_buttons_info = {HW_INPUT_BUTTONS, 0, 0, 0, 600, 0, 0};
+static const HwInputInfo g_bezel_info = {HW_INPUT_ROTARY, 0, 0, 24, 0, 0, 0};
+static const HwInput g_buttons = {&hw_input, "buttons", BUTTONS, &g_buttons_info};
+static const HwInput g_bezel = {&hw_input, "bezel", BEZEL, &g_bezel_info};
+static const HwI2cPort g_i2c = {&hw_i2c_port, NULL, i2c_transaction, NULL};
+static const HwI2cBus g_i2c0 = {&hw_i2c_bus, "i2c0", 0, 400000};
+static const HwSpiPort g_spi = {&hw_spi_port, NULL, spi_transaction, NULL};
+static const HwSpiBus g_spi0 = {&hw_spi_bus, "spi0", 0, 40000000};
+static const HwOneWirePort g_onewire = {&hw_onewire_port, NULL, onewire_transaction, onewire_triplet, NULL};
+static const HwOneWireBus g_ow0 = {&hw_onewire_bus, "ow0", 0};
+static const HwAdcPort g_adc = {&hw_adc_port, NULL, adc_read, adc_read_mv};
+static const HwAdcInfo g_battery_info = {12, 6600};
+static const HwAdcChannel g_battery = {&hw_adc_channel, "battery", 0, &g_battery_info};
+static const HwDacPort g_dac = {&hw_dac_port, NULL, dac_start, dac_write, dac_stop};
+static const HwDacInfo g_dac0_info = {8, 3300};
+static const HwDacChannel g_dac0 = {&hw_dac_channel, "dac0", 0, &g_dac0_info};
+static const HwPwmPort g_pwm = {&hw_pwm_port, NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop};
+static const HwUartPort g_uart = {&hw_uart_port, NULL, uart_configure, uart_write, NULL};
+static const HwUart g_uart1 = {&hw_uart, "uart1", 0, 115200};
+static const HwPulsePort g_pulse = {&hw_pulse_port, NULL, pulse_configure, pulse_send, pulse_send_bits, NULL,
+                                    pulse_finish, pulse_release, 100};
+static const HwCounterPort g_counter = {&hw_counter_port, NULL, counter_start, counter_read, counter_write,
+                                        counter_watch, counter_stop};
+static const HwCounterInfo g_enc0_info = {HW_COUNTER_QUADRATURE, 0};
+static const HwCounter g_enc0 = {&hw_counter, "enc0", 0, &g_enc0_info};
+
+static const WmPart* const g_board_parts[] = {
+    &g_gpio.part, &g_button.part, &g_led.part, &g_lcd_dc.part, &g_lcd_cs.part, &g_leds.part,
+    &g_display.part, &g_screen.part, &g_buttons.part, &g_bezel.part,
+    &g_i2c.part, &g_i2c0.part, &g_spi.part, &g_spi0.part, &g_onewire.part, &g_ow0.part,
+    &g_adc.part, &g_battery.part, &g_dac.part, &g_dac0.part, &g_pwm.part, &g_uart.part, &g_uart1.part,
+    &g_pulse.part, &g_counter.part, &g_enc0.part,
+};
+/* A list as one part: the board, listed in the system below. */
+static const WmPartList g_board = {&wm_part_list, g_board_parts, WM_COUNT(g_board_parts)};
+static const OsOutputPort g_output = {&os_output_port, NULL, write_out};
+
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
-    static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
-    static const HwDisplayPort display = {NULL, display_write, display_fill, display_flush, NULL};
-    static const HwI2cPort i2c = {NULL, i2c_transaction, NULL};
-    static const HwSpiPort spi = {NULL, spi_transaction, NULL};
-    static const HwOneWirePort onewire = {NULL, onewire_transaction, onewire_triplet, NULL};
-    static const HwAdcPort adc = {NULL, adc_read, adc_read_mv};
-    static const HwDacPort dac = {NULL, dac_start, dac_write, dac_stop};
-    static const HwPwmPort pwm = {NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop};
-    static const HwUartPort uart = {NULL, uart_configure, uart_write, NULL};
-    static const HwPulsePort pulse = {NULL, pulse_configure, pulse_send, pulse_send_bits, NULL, pulse_finish, pulse_release, 100};
-    static const HwCounterPort counter = {NULL, counter_start, counter_read, counter_write, counter_watch, counter_stop};
-    static const OsOutputPort output = {NULL, write_out};
-    static const HwDisplayInfo screen = {WIDTH, HEIGHT, HW_DISPLAY_RECTANGLE, HW_DISPLAY_MONO1, 0,
-                                         HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_MONO1), 0, 0, 1};
-    static const HwInputInfo buttons = {HW_INPUT_BUTTONS, 0, 0, 0, 600, 0, 0};
-    static const HwInputInfo bezel = {HW_INPUT_ROTARY, 0, 0, 24, 0, 0, 0};
-    static const HwAdcInfo battery = {12, 6600};
-    static const HwDacInfo dac0 = {8, 3300};
-    static const HwCounterInfo enc0 = {HW_COUNTER_QUADRATURE, 0};
-    static OsFsTar sd;
     OsTaskHandle tasks[8];
     uint8_t* bytes[8];
     uint32_t size = 0, count = 0;
-    uint8_t* image;
-    int running = 1, ok = 1;
+    uint8_t* image = argc >= 3 ? read_file(argv[1], &size) : NULL;
+    int running = 1;
+    /* The system: the kernel's parts, the card (read at start, so a part made here), the board. */
+    const OsTar card = {&os_tar, "/sd", image, size};
+    const WmPart* const parts[] = {
+        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &os_all_objects, &os_wasi.part, &g_output.part,
+        &os_processes, /* spawn starts a child from the card */
+        &card.part, &g_board.part,
+    };
 
-    if (argc < 3 || argc > 10 || !(image = read_file(argv[1], &size)) || os_init() != OS_STATUS_OK ||
-        os_import_add(&os_wasi) != OS_STATUS_OK || os_fs_tar_init(&sd, image, size) != OS_STATUS_OK ||
-        os_fs_mount("/sd", &os_fs_tar_driver, &sd) != OS_STATUS_OK)
+    if (argc < 3 || argc > 10 || !image)
         return printf("usage: board sd.tar program.wasm...\n"), 1;
-    os_output_port_set(&output);
-    /* spawn starts a child from the card. */
-    os_processes_add();
-
-    /* The board's devices, by the names programs ask for. */
-    ok &= hw_gpio_port_set(&gpio) == HW_STATUS_OK;
-    ok &= hw_gpio_add_pin("button-a", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0) == HW_STATUS_OK;
-    ok &= hw_gpio_add_pin("led", LED, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, 0) == HW_STATUS_OK;
-    ok &= hw_gpio_add_pin("lcd-dc", LCD_DC, HW_GPIO_CAN_OUTPUT, 0) == HW_STATUS_OK;
-    ok &= hw_gpio_add_pin("lcd-cs", LCD_CS, HW_GPIO_CAN_OUTPUT, 0) == HW_STATUS_OK;
-    ok &= hw_gpio_add_pin("leds", STRIP, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0) == HW_STATUS_OK;
-    ok &= hw_display_port_set(&display) == HW_STATUS_OK;
-    ok &= hw_display_add("main", 0, &screen) == HW_STATUS_OK;
-    ok &= hw_input_add("buttons", BUTTONS, &buttons) == HW_STATUS_OK;
-    ok &= hw_input_add("bezel", BEZEL, &bezel) == HW_STATUS_OK;
-    hw_i2c_port_set(&i2c);
-    hw_i2c_add_bus("i2c0", 0, 400000);
-    ok &= hw_spi_port_set(&spi) == HW_STATUS_OK;
-    ok &= hw_spi_add_bus("spi0", 0, 40000000) == HW_STATUS_OK;
-    ok &= hw_onewire_port_set(&onewire) == HW_STATUS_OK;
-    ok &= hw_onewire_add_bus("ow0", 0) == HW_STATUS_OK;
-    ok &= hw_adc_port_set(&adc) == HW_STATUS_OK;
-    ok &= hw_adc_add_channel("battery", 0, &battery) == HW_STATUS_OK;
-    ok &= hw_dac_port_set(&dac) == HW_STATUS_OK;
-    ok &= hw_dac_add_channel("dac0", 0, &dac0) == HW_STATUS_OK;
-    ok &= hw_pwm_port_set(&pwm) == HW_STATUS_OK;
-    ok &= hw_uart_port_set(&uart) == HW_STATUS_OK;
-    ok &= hw_uart_add("uart1", 0, 115200) == HW_STATUS_OK;
-    ok &= hw_pulse_port_set(&pulse) == HW_STATUS_OK;
-    ok &= hw_counter_port_set(&counter) == HW_STATUS_OK;
-    ok &= hw_counter_add("enc0", 0, &enc0) == HW_STATUS_OK;
-    if (!ok)
-        return printf("a device was not registered\n"), 1;
+    if (os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
+        return printf("part %s: %s\n", (*wm_part_failed())->name, os_get_last_error_result()), 1;
     /* The sensor's ROM code: family, a serial number, its CRC. */
     {
         uint8_t code[7] = {DS18B20, 0x00, 0x00, 0x56, 0x34, 0x12, 0x00};

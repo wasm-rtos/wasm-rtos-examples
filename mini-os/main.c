@@ -95,8 +95,11 @@ static WmResult resolve(void* context, const char* module, uint32_t module_lengt
 
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
-    static const HwGpioPort gpio = {NULL, pin_configure, pin_write, pin_read};
+    static const HwGpioPort gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+    static const HwPin led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT, 0};
+    static const HwPin button = {&hw_pin, "button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
+    /* The system: the engine's register loop (2-3 times faster; programs run without it too), the board's pins. */
+    static const WmPart* const parts[] = {&wm_fast, &gpio.part, &led.part, &button.part};
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmRuntime* runtime;
@@ -110,9 +113,8 @@ int main(int argc, char** argv)
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
 
     hw_single_init(now_ms, idle);
-    hw_gpio_port_set(&gpio);
-    hw_gpio_add_pin("led", LED, HW_GPIO_CAN_OUTPUT, 0);
-    hw_gpio_add_pin("button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0);
+    if ((r = wm_parts_attach(parts, WM_COUNT(parts))))
+        return printf("part %s: %s\n", (*wm_part_failed())->name, r), 1;
 
     runtime = wm_runtime_new(store, 1024, 16);
     if (!bytes)

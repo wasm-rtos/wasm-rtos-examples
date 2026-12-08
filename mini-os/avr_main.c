@@ -25,7 +25,10 @@ static WmResult resolve(void* c, const char* m, uint32_t ml, const char* n, uint
 
 int main(void)
 {
-    static const HwGpioPort gpio = {0, pin_configure, pin_write, pin_read};
+    static const HwGpioPort gpio = {&hw_gpio_port, 0, pin_configure, pin_write, pin_read};
+    static const HwPin led = {&hw_pin, "led", 13, HW_GPIO_CAN_OUTPUT, 0};
+    static const HwPin button = {&hw_pin, "button", 2, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
+    static const WmPart* const parts[] = {&gpio.part, &led.part, &button.part};
     WmModule* module;
     WmInstance* instance;
     /* The program's store (vm decision 25): its runtime, module, instance and memory. */
@@ -35,10 +38,7 @@ int main(void)
     uint32_t result = 0;
     WmResult r;
     hw_single_init(now_ms, 0);
-    hw_gpio_port_set(&gpio);
-    hw_gpio_add_pin("led", 13, HW_GPIO_CAN_OUTPUT, 0);
-    hw_gpio_add_pin("button", 2, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0);
-    if (wm_module_load(&module, store, program_wasm, program_wasm_len) ||
+    if (wm_parts_attach(parts, WM_COUNT(parts)) || wm_module_load(&module, store, program_wasm, program_wasm_len) ||
         wm_instance_new(&instance, store, module, runtime, resolve, 0) ||
         wm_instance_export(instance, "app_main", 8, &entry))
         return 1;

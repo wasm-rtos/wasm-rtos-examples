@@ -1,7 +1,7 @@
 /*
  * dylink.0 on the kernel: a program and the shared library it needs, as
- * one process per task. The loader joins the kernel with os_dylink_add
- * (wasm-rtos-dylink), the library by the name the program needs. Two
+ * one process per task. The loader is a part of the system (os_dylink_loader,
+ * wasm-rtos-dylink), the library too, by the name the program needs. Two
  * tasks of the program take turns, each with its own copy of the
  * library's data; a third is saved after its first line, deleted, and goes
  * on in a new task from that snapshot, the library's count included.
@@ -51,19 +51,22 @@ static void run(OsTaskHandle a, OsTaskHandle b)
 
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
-    static const OsOutputPort output = {NULL, write_out};
+    static const OsOutputPort output = {&os_output_port, NULL, write_out};
     uint32_t program_size = 0, library_size = 0, written = 0;
     uint8_t* program = read_file(argc > 1 ? argv[1] : "program.wasm", &program_size);
     uint8_t* library = read_file(argc > 2 ? argv[2] : "libtext.so", &library_size);
     OsTaskHandle a, b, saved, again;
     uint8_t* image;
 
-    if (!program || !library || os_init() != OS_STATUS_OK || os_import_add(&os_wasi) != OS_STATUS_OK)
+    const OsDylinkLibrary libtext = {&os_dylink_library, "libtext.so", library, library_size}; /* by the name the program needs */
+    const WmPart* const parts[] = {
+        &wm_fast, &os_all_objects, &os_wasi.part, &output.part,
+        &os_dylink_loader.part, /* dylink.0 programs */
+        &libtext.part,
+    };
+
+    if (!program || !library || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
         return printf("no program or library\n"), 1;
-    os_output_port_set(&output);
-    os_dylink_add();                                         /* the loader joins the kernel */
-    os_dylink_add_library("libtext.so", library, library_size); /* by the name the program needs */
 
     /* Two tasks of one program: each process has its own copy of the library's line count. */
     a = task_of(program, program_size, "a");

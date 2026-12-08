@@ -59,7 +59,8 @@ static WmResult resolve(void* context, const char* module, uint32_t module_lengt
 
 int main(int argc, char** argv)
 {
-    wm_fast_add(); /* the register loop: programs 2-3 times faster (they run without it too) */
+    /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
+    wm_part_attach(&wm_fast);
     static const uint8_t i32[] = {WM_I32};
     uint32_t size = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
