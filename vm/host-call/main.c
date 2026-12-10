@@ -11,36 +11,38 @@
 #include "wm.h"
 
 /* slots hold the arguments, and the result goes into the first. */
-static WmResult led(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
+static int led(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
 {
     (void)runtime, (void)user, (void)memory;
     printf("host: led %s\n", slots[0] ? "on" : "off");
-    return NULL;
+    return 0;
 }
 
-static WmResult temperature(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
+static int temperature(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
 {
     (void)runtime, (void)memory;
     slots[0] = *(const uint32_t*)user;
     printf("host: temperature %u\n", slots[0]);
-    return NULL;
+    return 0;
 }
 
 static WmFunc *g_led, *g_temperature;
 
-static WmResult resolve(void* context, const char* module, uint32_t module_length, const char* name,
+static int resolve(void* context, const char* module, uint32_t module_length, const char* name,
                         uint32_t name_length, uint8_t kind, WmExtern* out)
 {
     (void)context;
     if (kind != WM_EXTERN_FUNC || module_length != 3 || memcmp(module, "env", 3))
-        return "unknown import";
+        return wm_fail(WM_EUNLINKABLE, WM_REASON_UNKNOWN_IMPORT);
     out->kind = WM_EXTERN_FUNC;
     out->as.func = name_length == 3 && !memcmp(name, "led", 3) ? g_led : g_temperature;
-    return NULL;
+    return 0;
 }
 
 int main(int argc, char** argv)
 {
+    /* The engine's texts of errors, for the messages below: a host that prints none lists none. */
+    wm_part_attach(&wm_error_texts.part);
     /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
     wm_part_attach(&wm_fast);
     static const uint8_t i32[] = {WM_I32};
@@ -52,14 +54,14 @@ int main(int argc, char** argv)
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmExtern run;
-    WmResult r;
+    int r;
 
     g_led = wm_host_function_new(i32, 1, NULL, 0, led, NULL);                     /* (i32) -> () */
     g_temperature = wm_host_function_new(NULL, 0, i32, 1, temperature, (void*)&degrees); /* () -> i32 */
     if (!bytes || (r = wm_module_load(&module, store, bytes, size)) ||
         (r = wm_instance_new(&instance, store, module, runtime, resolve, NULL)) ||
         (r = wm_instance_export(instance, "run", 3, &run)) || (r = wm_call(runtime, run.as.func, NULL, &result)))
-        return printf("error: %s\n", bytes ? r : "no program"), 1;
+        return printf("error: %s\n", bytes ? wm_reason_text(wm_last_reason()) : "no program"), 1;
     printf("run() = %u\n", result);
 
     wm_store_free(store);

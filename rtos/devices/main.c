@@ -20,26 +20,26 @@ enum
 
 static uint8_t g_levels[32];
 
-static HwStatus pin_configure(void* context, uint32_t pin, uint32_t flags)
+static int pin_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context, (void)flags;
     if (pin == BUTTON)
         g_levels[pin] = 1; /* pulled up */
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pin_write(void* context, uint32_t pin, uint8_t level)
+static int pin_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     g_levels[pin] = level;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pin_read(void* context, uint32_t pin, uint8_t* out_level)
+static int pin_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_levels[pin];
-    return HW_STATUS_OK;
+    return 0;
 }
 
 static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -61,7 +61,7 @@ static OsTaskHandle start(const char* path, uint8_t** bytes)
     uint32_t size = 0;
     OsTaskHandle task = NULL;
     if (!(*bytes = read_file(path, &size)) ||
-        os_task_create(&task, *bytes, size, "_start", path, 0, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+        os_task_create(&task, *bytes, size, "_start", path, 0, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return task;
 }
@@ -81,7 +81,7 @@ int main(int argc, char** argv)
     uint8_t *blinker_bytes = NULL, *button_bytes = NULL;
     OsTaskHandle blinker, button;
 
-    if (argc < 3 || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
+    if (argc < 3 || os_init(parts, WM_COUNT(parts)) != 0)
         return printf("usage: rtos-devices blinker.wasm button.wasm\n"), 1;
     if (!(blinker = start(argv[1], &blinker_bytes)) || !(button = start(argv[2], &button_bytes)))
         return printf("could not start the programs\n"), 1;
@@ -89,7 +89,7 @@ int main(int argc, char** argv)
     while (os_task_get_state(blinker) != OS_TASK_DEAD || os_task_get_state(button) != OS_TASK_DEAD)
     {
         uint32_t now = os_get_tick_ms();
-        if (os_schedule() != OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() != -WM_EEMPTY)
             continue;
         os_tick(1);
         if (now == 25 || now == 47) /* the button goes down: what its interrupt handler would call */
