@@ -31,15 +31,15 @@ typedef struct Task
 
 static uint32_t g_now_ms; /* a pretend clock: one millisecond per idle turn */
 
-static WmResult say(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
+static int say(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
 {
     (void)runtime, (void)memory;
     printf("%3u ms  program %d: round %u done\n", g_now_ms, ((Task*)user)->id, slots[0] % 10);
-    return NULL;
+    return 0;
 }
 
 /* The program sleeps: it stops here, and the scheduler goes on with it once its time comes. */
-static WmResult sleep_ms(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
+static int sleep_ms(WmRuntime* runtime, void* user, uint32_t* slots, WmMemory* memory)
 {
     (void)memory;
     ((Task*)user)->wake_ms = g_now_ms + slots[0];
@@ -47,18 +47,20 @@ static WmResult sleep_ms(WmRuntime* runtime, void* user, uint32_t* slots, WmMemo
 }
 
 /* The resolver's context is the task: its own functions know whose call it is. */
-static WmResult resolve(void* context, const char* module, uint32_t module_length, const char* name,
+static int resolve(void* context, const char* module, uint32_t module_length, const char* name,
                         uint32_t name_length, uint8_t kind, WmExtern* out)
 {
     Task* task = (Task*)context;
     (void)module, (void)module_length, (void)kind;
     out->kind = WM_EXTERN_FUNC;
     out->as.func = name_length == 3 && !memcmp(name, "say", 3) ? task->say : task->sleep;
-    return NULL;
+    return 0;
 }
 
 int main(int argc, char** argv)
 {
+    /* The engine's texts of errors, for the messages below: a host that prints none lists none. */
+    wm_part_attach(&wm_error_texts.part);
     /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
     wm_part_attach(&wm_fast);
     static const uint8_t i32[] = {WM_I32};
@@ -67,10 +69,10 @@ int main(int argc, char** argv)
     WmModule* module = NULL;
     Task tasks[TASKS];
     int left = TASKS;
-    WmResult r;
+    int r;
 
     if (!bytes || (r = wm_module_load(&module, NULL, bytes, size))) /* one module, loaded once: the engine's, shared */
-        return printf("load: %s\n", bytes ? r : "no program"), 1;
+        return printf("load: %s\n", bytes ? wm_reason_text(wm_last_reason()) : "no program"), 1;
     for (int i = 0; i < TASKS; ++i) /* two instances of it, each on its own runtime */
     {
         Task* t = &tasks[i];
@@ -83,7 +85,7 @@ int main(int argc, char** argv)
         t->sleep = wm_host_function_new(i32, 1, NULL, 0, sleep_ms, t);
         if ((r = wm_instance_new(&t->instance, t->store, module, t->runtime, resolve, t)) ||
             (r = wm_instance_export(t->instance, "run", 3, &run)))
-            return printf("instantiate: %s\n", r), 1;
+            return printf("instantiate: %s\n", wm_reason_text(wm_last_reason())), 1;
         t->run = run.as.func;
     }
 
@@ -101,10 +103,10 @@ int main(int argc, char** argv)
             t->started = 1;
             ++t->slices;
             ran = 1;
-            if (r == wm_fuel_exhausted || r == wm_yielded)
+            if (r == WM_STOP_FUEL || r == WM_STOP_YIELD)
                 continue; /* stopped where it stood: its turn comes again */
             if (r)
-                return printf("program %d: %s\n", t->id, r), 1;
+                return printf("program %d: %s\n", t->id, wm_reason_text(wm_last_reason())), 1;
             t->done = 1;
             --left;
             printf("%3u ms  program %d: ended with %u after %u slices\n", g_now_ms, t->id, t->result, t->slices);

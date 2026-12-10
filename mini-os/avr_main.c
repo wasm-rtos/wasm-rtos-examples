@@ -5,16 +5,16 @@
 #include "program.wasm.h" /* made by ../build.sh from program.c */
 
 static volatile uint32_t g_ms;
-static HwStatus pin_configure(void* c, uint32_t pin, uint32_t flags) { (void)c, (void)pin, (void)flags; return HW_STATUS_OK; }
-static HwStatus pin_write(void* c, uint32_t pin, uint8_t level) { (void)c, (void)pin, (void)level; return HW_STATUS_OK; }
-static HwStatus pin_read(void* c, uint32_t pin, uint8_t* out) { (void)c, (void)pin; *out = 1; return HW_STATUS_OK; }
+static int pin_configure(void* c, uint32_t pin, uint32_t flags) { (void)c, (void)pin, (void)flags; return 0; }
+static int pin_write(void* c, uint32_t pin, uint8_t level) { (void)c, (void)pin, (void)level; return 0; }
+static int pin_read(void* c, uint32_t pin, uint8_t* out) { (void)c, (void)pin; *out = 1; return 0; }
 static uint32_t now_ms(void) { return g_ms; }
 
 /* WASI output dropped (a port sends it to a serial line). */
 static const WmWasiHost g_wasi = {0};
-static WmResult resolve(void* c, const char* m, uint32_t ml, const char* n, uint32_t nl, uint8_t k, WmExtern* out)
+static int resolve(void* c, const char* m, uint32_t ml, const char* n, uint32_t nl, uint8_t k, WmExtern* out)
 {
-    WmResult r = wm_wasi_resolve(&g_wasi, m, ml, n, nl, &out->as.func);
+    int r = wm_wasi_resolve(&g_wasi, m, ml, n, nl, &out->as.func);
     if (r || out->as.func)
     {
         out->kind = WM_EXTERN_FUNC;
@@ -36,7 +36,7 @@ int main(void)
     WmRuntime* runtime = wm_runtime_new(store, 256, 8);
     WmExtern entry;
     uint32_t result = 0;
-    WmResult r;
+    int r;
     hw_single_init(now_ms, 0);
     if (wm_parts_attach(parts, WM_COUNT(parts)) || wm_module_load(&module, store, program_wasm, program_wasm_len) ||
         wm_instance_new(&instance, store, module, runtime, resolve, 0) ||
@@ -44,7 +44,7 @@ int main(void)
         return 1;
     hw_single_enter(1, runtime, wm_instance_memory(instance));
     wm_set_fuel(runtime, 100);
-    for (r = wm_call(runtime, entry.as.func, 0, &result); r == wm_fuel_exhausted; r = wm_resume(runtime, &result))
+    for (r = wm_call(runtime, entry.as.func, 0, &result); r == WM_STOP_FUEL; r = wm_resume(runtime, &result))
     {
         hw_drivers_poll();
         wm_set_fuel(runtime, 100);

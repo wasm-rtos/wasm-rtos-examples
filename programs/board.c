@@ -39,28 +39,28 @@ static uint32_t now(void) { return os_get_tick_ms(); }
 /* Pins: levels in an array, as a port writes registers. */
 static uint8_t g_levels[16];
 
-static HwStatus pin_configure(void* context, uint32_t pin, uint32_t flags)
+static int pin_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context, (void)flags;
     if (pin == BUTTON)
         g_levels[pin] = 1; /* pulled up */
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pin_write(void* context, uint32_t pin, uint8_t level)
+static int pin_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     if (pin == LED && g_levels[pin] != level)
         printf("%5u ms  board: led %s\n", now(), level ? "on" : "off");
     g_levels[pin] = level;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pin_read(void* context, uint32_t pin, uint8_t* out_level)
+static int pin_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_levels[pin];
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* Display "main": 128x64, one bit a pixel, printed when flushed. */
@@ -73,7 +73,7 @@ static void set_pixel(uint32_t x, uint32_t y, int lit)
     *byte = (uint8_t)(lit ? *byte | bit : *byte & ~bit);
 }
 
-static HwStatus display_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
+static int display_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
                               uint32_t height, uint32_t format, const void* pixels, uint32_t size)
 {
     const uint8_t* bits = (const uint8_t*)pixels;
@@ -82,21 +82,21 @@ static HwStatus display_write(void* context, uint32_t display, uint32_t x, uint3
     for (uint32_t row = 0; row < height; ++row)
         for (uint32_t col = 0; col < width; ++col)
             set_pixel(x + col, y + row, bits[row * row_bytes + col / 8u] & (0x80u >> (col % 8u)));
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus display_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
+static int display_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
                              uint32_t height, uint32_t format, uint32_t color)
 {
     (void)context, (void)display, (void)format;
     for (uint32_t row = 0; row < height; ++row)
         for (uint32_t col = 0; col < width; ++col)
             set_pixel(x + col, y + row, color != 0);
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* Each character is 4 x 8 pixels: '#' when any of them is lit. */
-static HwStatus display_flush(void* context, uint32_t display)
+static int display_flush(void* context, uint32_t display)
 {
     (void)context, (void)display;
     printf("%5u ms  board: display \"main\"\n", now());
@@ -113,26 +113,26 @@ static HwStatus display_flush(void* context, uint32_t display)
         }
         printf("|\n");
     }
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* "i2c0": an LM75 at 0x48 reads 23.5 C; a register pointer, then two bytes. */
-static HwStatus i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                 const HwI2cOp* ops, uint32_t count)
 {
     static const uint8_t temperature[2] = {23, 0x80}; /* 23.5 C: whole degrees, then halves in the top bit */
     (void)context, (void)bus, (void)frequency_hz;
     if (address != 0x48)
-        return HW_STATUS_NACK;
+        return -WM_ENACK;
     for (uint32_t i = 0; i < count; ++i)
         if (ops[i].kind == HW_I2C_READ)
             for (uint32_t k = 0; k < ops[i].length; ++k)
                 ops[i].data[k] = temperature[k % 2];
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* "spi0": the GC9A01's commands while DC is low, their bytes while it is high. */
-static HwStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     (void)context, (void)bus, (void)mode, (void)frequency_hz;
@@ -141,7 +141,7 @@ static HwStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint
             printf("%5u ms  board: GC9A01 command 0x%02X\n", now(), ops[i].write[0]);
         else if (ops[i].kind == HW_SPI_WRITE)
             printf("%5u ms  board: GC9A01 %u bytes of data\n", now(), ops[i].length);
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* "ow0": one DS18B20 at 21.5 C; it answers match ROM, convert, read scratchpad and a search. */
@@ -150,7 +150,7 @@ static uint8_t g_scratchpad[9] = {0x58, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10
 static uint32_t g_search_bit;
 static int g_reading;
 
-static HwStatus onewire_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int onewire_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     (void)context, (void)bus;
     for (uint32_t i = 0; i < count; ++i)
@@ -164,44 +164,44 @@ static HwStatus onewire_transaction(void* context, uint32_t bus, const HwOneWire
         else if (ops[i].kind == HW_ONEWIRE_READ && g_reading)
             memcpy(ops[i].data, g_scratchpad, ops[i].length < 9 ? ops[i].length : 9);
     }
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* One step of a search with one device on the bus: its bit, the complement, that bit chosen. */
-static HwStatus onewire_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+static int onewire_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
 {
     uint8_t bit = (uint8_t)((g_rom >> (g_search_bit++ % 64u)) & 1u);
     (void)context, (void)bus, (void)direction;
     *out_bits = (uint8_t)(bit | (!bit << 1) | (bit << 2));
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* "battery": a 12-bit input at 3700 mV. "dac0": an 8-bit output to 3300 mV, printed. */
-static HwStatus adc_read(void* context, uint32_t channel, uint32_t* out_raw)
+static int adc_read(void* context, uint32_t channel, uint32_t* out_raw)
 {
     (void)context, (void)channel;
     *out_raw = 3700u * 4095u / 6600u;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
+static int adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
 {
     (void)context, (void)channel;
     *out_mv = 3700;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus dac_start(void* context, uint32_t channel)
+static int dac_start(void* context, uint32_t channel)
 {
     (void)context, (void)channel;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus dac_write(void* context, uint32_t channel, uint32_t raw)
+static int dac_write(void* context, uint32_t channel, uint32_t raw)
 {
     (void)context, (void)channel;
     printf("%5u ms  board: dac0 at %u of 255 (%u mV)\n", now(), raw, raw * 3300u / 255u);
-    return HW_STATUS_OK;
+    return 0;
 }
 
 static void dac_stop(void* context, uint32_t channel) { (void)context, (void)channel; }
@@ -209,26 +209,26 @@ static void dac_stop(void* context, uint32_t channel) { (void)context, (void)cha
 /* PWM on "led": the duty it ends at. */
 static uint32_t g_duty, g_duty_changes;
 
-static HwStatus pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
+static int pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
 {
     (void)context, (void)pin;
     *out_frequency_hz = frequency_hz;
     g_duty = duty;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
+static int pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
 {
     (void)context, (void)pin;
     g_duty = duty, ++g_duty_changes;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
+static int pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
 {
     (void)context, (void)pin;
     *out_frequency_hz = frequency_hz;
-    return HW_STATUS_OK;
+    return 0;
 }
 
 static void pwm_stop(void* context, uint32_t pin)
@@ -238,35 +238,35 @@ static void pwm_stop(void* context, uint32_t pin)
 }
 
 /* "uart1": its TX wired to its RX, so what a program sends comes back. */
-static HwStatus uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
 {
     (void)context, (void)uart, (void)format;
     *out_baud = baud;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
 {
     (void)context;
     hw_uart_receive(uart, data, size);
     *out_written = size;
-    return HW_STATUS_OK;
+    return 0;
 }
 
 /* "leds": addressable LEDs, printed as the colors sent. */
-static HwStatus pulse_configure(void* context, uint32_t pin, uint32_t flags)
+static int pulse_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context, (void)pin, (void)flags;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus pulse_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int pulse_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
 {
     (void)context, (void)pin, (void)items, (void)count, (void)carrier_hz;
-    return HW_STATUS_OK; /* the latch: a low time */
+    return 0; /* the latch: a low time */
 }
 
-static HwStatus pulse_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length,
+static int pulse_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length,
                                 const uint32_t timing[4])
 {
     (void)context, (void)pin, (void)timing;
@@ -274,7 +274,7 @@ static HwStatus pulse_send_bits(void* context, uint32_t pin, const uint8_t* data
     for (uint32_t i = 0; i + 2 < length; i += 3)
         printf(" %02X%02X%02X", data[i + 1], data[i], data[i + 2]); /* sent green, red, blue: shown as RGB */
     printf("\n");
-    return HW_STATUS_OK;
+    return 0;
 }
 
 static void pulse_finish(void* context, uint32_t pin) { (void)context, (void)pin; }
@@ -285,33 +285,33 @@ static void pulse_release(void* context, uint32_t pin) { (void)context, (void)pi
 static int32_t g_count, g_low, g_high;
 static int g_counting, g_watching;
 
-static HwStatus counter_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int counter_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
 {
     (void)context, (void)unit, (void)mode;
     *out_filter_ns = filter_ns;
     g_count = 0, g_counting = 1;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus counter_read(void* context, uint32_t unit, int32_t* out_count)
+static int counter_read(void* context, uint32_t unit, int32_t* out_count)
 {
     (void)context, (void)unit;
     *out_count = g_count;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus counter_write(void* context, uint32_t unit, int32_t count)
+static int counter_write(void* context, uint32_t unit, int32_t count)
 {
     (void)context, (void)unit;
     g_count = count;
-    return HW_STATUS_OK;
+    return 0;
 }
 
-static HwStatus counter_watch(void* context, uint32_t unit, int32_t low, int32_t high)
+static int counter_watch(void* context, uint32_t unit, int32_t low, int32_t high)
 {
     (void)context, (void)unit;
     g_low = low, g_high = high, g_watching = 1;
-    return HW_STATUS_OK;
+    return 0;
 }
 
 static void counter_stop(void* context, uint32_t unit) { (void)context, (void)unit, g_counting = 0; }
@@ -414,7 +414,7 @@ int main(int argc, char** argv)
 
     if (argc < 3 || argc > 10 || !image)
         return printf("usage: board sd.tar program.wasm...\n"), 1;
-    if (os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
+    if (os_init(parts, WM_COUNT(parts)) != 0)
         return printf("part %s: %s\n", (*wm_part_failed())->name, os_get_last_error_result()), 1;
     /* The sensor's ROM code: family, a serial number, its CRC. */
     {
@@ -427,7 +427,7 @@ int main(int argc, char** argv)
 
     for (int i = 2; i < argc; ++i, ++count)
         if (!(bytes[count] = read_file(argv[i], &size)) ||
-            os_task_create(&tasks[count], bytes[count], size, "_start", argv[i], 0, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+            os_task_create(&tasks[count], bytes[count], size, "_start", argv[i], 0, OS_TASK_PRIORITY_NORMAL) != 0)
             return printf("%s does not start (%d): %s\n", argv[i], (int)os_get_last_error_status(),
                           os_get_last_error_result() ? os_get_last_error_result() : "-"), 1;
 
@@ -436,7 +436,7 @@ int main(int argc, char** argv)
         running = 0;
         for (uint32_t i = 0; i < count; ++i)
             running |= os_task_get_state(tasks[i]) != OS_TASK_DEAD;
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
         {
             os_tick(1);
             world(now());

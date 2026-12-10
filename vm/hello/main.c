@@ -9,6 +9,8 @@
 
 int main(int argc, char** argv)
 {
+    /* The engine's texts of errors, for the messages below: a host that prints none lists none. */
+    wm_part_attach(&wm_error_texts.part);
     /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
     wm_part_attach(&wm_fast);
     uint32_t size = 0, args[2] = {2, 3}, result = 0;
@@ -18,21 +20,21 @@ int main(int argc, char** argv)
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmExtern add, fib;
-    WmResult r;
+    int r;
 
     if (!bytes)
         return printf("no program\n"), 1;
     if ((r = wm_module_load(&module, store, bytes, size)) ||                   /* parse and check */
         (r = wm_instance_new(&instance, store, module, runtime, NULL, NULL)) || /* memory, globals: a running copy */
         (r = wm_instance_export(instance, "add", 3, &add)) || (r = wm_instance_export(instance, "fib", 3, &fib)))
-        return printf("load: %s\n", r), 1;
+        return printf("load: %s\n", wm_reason_text(wm_last_reason())), 1;
 
     if ((r = wm_call(runtime, add.as.func, args, &result)))
-        return printf("add: %s\n", r), 1;
+        return printf("add: %s\n", wm_reason_text(wm_last_reason())), 1;
     printf("add(2, 3) = %u\n", result);
     args[0] = 20;
     if ((r = wm_call(runtime, fib.as.func, args, &result)))
-        return printf("fib: %s\n", r), 1;
+        return printf("fib: %s\n", wm_reason_text(wm_last_reason())), 1;
     printf("fib(20) = %u\n", result);
 
     wm_store_free(store); /* the runtime, module, instance and memory together */

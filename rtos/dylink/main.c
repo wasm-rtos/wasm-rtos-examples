@@ -34,7 +34,7 @@ static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* 
 static OsTaskHandle task_of(uint8_t* bytes, uint32_t size, const char* name)
 {
     OsTaskHandle task = NULL;
-    if (os_task_create(&task, bytes, size, "_start", name, 0, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&task, bytes, size, "_start", name, 0, OS_TASK_PRIORITY_NORMAL) != 0)
     {
         printf("%s: %s\n", name, os_get_last_error_result());
         exit(1);
@@ -45,7 +45,7 @@ static OsTaskHandle task_of(uint8_t* bytes, uint32_t size, const char* name)
 static void run(OsTaskHandle a, OsTaskHandle b)
 {
     while (os_task_get_state(a) != OS_TASK_DEAD || (b && os_task_get_state(b) != OS_TASK_DEAD))
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1);
 }
 
@@ -63,9 +63,10 @@ int main(int argc, char** argv)
         &wm_fast, &os_all_objects, &os_wasi.part, &output.part,
         &os_dylink_loader.part, /* dylink.0 programs */
         &libtext.part,
+        &wm_error_texts.part, &os_error_texts.part, &dylink_error_texts.part, /* texts of errors, for the messages */
     };
 
-    if (!program || !library || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
+    if (!program || !library || os_init(parts, WM_COUNT(parts)) != 0)
         return printf("no program or library\n"), 1;
 
     /* Two tasks of one program: each process has its own copy of the library's line count. */
@@ -83,13 +84,13 @@ int main(int argc, char** argv)
         os_schedule();
     os_task_get_snapshot_size(saved, &written);
     image = (uint8_t*)malloc(written);
-    if (!image || os_task_save_snapshot(saved, image, written, &written) != OS_STATUS_OK)
+    if (!image || os_task_save_snapshot(saved, image, written, &written) != 0)
         return printf("save: %s\n", os_get_last_error_result()), 1;
     printf("task %u saved after its first line (%u bytes) and deleted\n", os_task_get_id(saved), written);
     os_task_delete(saved);
 
     again = task_of(program, program_size, "again");
-    if (os_task_load_snapshot(again, image, written) != OS_STATUS_OK)
+    if (os_task_load_snapshot(again, image, written) != 0)
         return printf("load: %s\n", os_get_last_error_result()), 1;
     run(again, NULL);
     printf("task %u went on from the snapshot and exited with %u: the library's count came with it\n",

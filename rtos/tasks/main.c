@@ -39,22 +39,22 @@ int main(int argc, char** argv)
     OsTaskHandle workers[2];
     int32_t next = 1, stops = 0;
 
-    if (!bytes || os_init(parts, WM_COUNT(parts)) != OS_STATUS_OK)
+    if (!bytes || os_init(parts, WM_COUNT(parts)) != 0)
         return printf("no program\n"), 1;
     os_queue_create(&numbers, sizeof(int32_t), 4);
     os_queue_set_name(numbers, "numbers"); /* programs open it by this name */
     for (int i = 0; i < 2; ++i)
-        if (os_task_create(&workers[i], bytes, size, "_start", "worker", 0, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+        if (os_task_create(&workers[i], bytes, size, "_start", "worker", 0, OS_TASK_PRIORITY_NORMAL) != 0)
             return printf("task: %s\n", os_task_get_error(workers[i])), 1;
 
     while (os_task_get_state(workers[0]) != OS_TASK_DEAD || os_task_get_state(workers[1]) != OS_TASK_DEAD)
     {
         /* The host's own work between scheduling decisions: feed the queue, then two 0s to stop. */
-        if (next <= 8 && os_queue_send(numbers, &next) == OS_STATUS_OK)
+        if (next <= 8 && os_queue_send(numbers, &next) == 0)
             ++next;
-        else if (next > 8 && stops < 2 && os_queue_send(numbers, &(int32_t){0}) == OS_STATUS_OK)
+        else if (next > 8 && stops < 2 && os_queue_send(numbers, &(int32_t){0}) == 0)
             ++stops;
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1); /* nobody ready: time passes (a board sleeps until its timer) */
     }
     for (int i = 0; i < 2; ++i)
