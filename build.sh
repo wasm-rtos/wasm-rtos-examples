@@ -130,7 +130,8 @@ example_mini_os()
         run mini-os $OUT/mini-os $OUT/mini-os.wasm
 }
 
-# The same mini OS for an AVR, its size only (an ATmega2560: it does not fit an Uno's 32 KB).
+# The same mini OS for an AVR, its size only (an ATmega2560: it does not fit an Uno's 32 KB),
+# with the engine's set in mini-os/avr/wm_options.h.
 example_mini_os_avr()
 {
     command -v avr-gcc >/dev/null || { echo "skip  mini-os on AVR (no avr-gcc)"; return 0; }
@@ -138,7 +139,7 @@ example_mini_os_avr()
         sed 's/^unsigned char program_wasm\[\] = {/static const unsigned char program_wasm[] PROGMEM = {/; s/^unsigned int /static const unsigned int /' \
         > program.wasm.h) &&
         avr-gcc -mmcu=atmega2560 -Os -std=gnu99 -ffunction-sections -fdata-sections -DHW_HAS_SYSTEM=0 \
-            -DWM_HAS_VALIDATION=0 -DWM_HAS_I64=0 -DWM_HAS_REF_TYPES=0 -DWM_PROGRAM_IN_FLASH -I$VM/include -I$HW/include -I$OUT \
+            -Imini-os/avr -I$VM/include -I$HW/include -I$OUT \
             -Wl,--gc-sections mini-os/avr_main.c $HW/source/*.c $HW/single/*.c $VM/source/wm_*.c -o $OUT/mini-os.elf &&
         run "mini-os on AVR" avr-size $OUT/mini-os.elf
 }
