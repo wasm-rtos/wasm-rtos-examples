@@ -45,7 +45,9 @@ program()
     shift 3
     case $kind in
     plain) "$WASM_CC" --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--export-dynamic "$@" "$source" -o "$out" ;;
-    wasi) "$WASM_CC" --target=wasm32-wasip1 "${SYSROOT[@]}" -O2 -I$K/program -Iwasm-rtos-libraries/devices "$@" "$source" -o "$out" ;;
+    # Without the C library's debug information (several times the code); function names stay, for traces.
+    wasi) "$WASM_CC" --target=wasm32-wasip1 "${SYSROOT[@]}" -O2 -Wl,--strip-debug -I$K/program -Iwasm-rtos-libraries/devices \
+        "$@" "$source" -o "$out" ;;
     esac 2>"$out.log" && { [ $SAVE = 1 ] && cp "$out" "$kept"; return 0; }
     if [ "$STRICT" != 1 ] && [ -s "$kept" ]; then
         echo "note  $source: not built here (no WebAssembly toolchain?), running the committed $kept"
