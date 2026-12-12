@@ -75,6 +75,22 @@ dylink()
     cat "$wasm.log"
     return 1
 }
+# sketch <sketch.ino> <out.wasm>: an Arduino sketch built by the Arduino core of wasm-rtos-libraries with the
+# clang++ next to WASM_CC, or the committed copy next to it (sketch.wasm).
+sketch()
+{
+    local source=$1 out=$2 kept=${1%.ino}.wasm
+    WASM_RTOS=$K CXX="${CXX:-$(dirname "$WASM_CC")/clang++}" WASI_SYSROOT="$WASI_SYSROOT" \
+        wasm-rtos-libraries/arduino/build.sh "$source" -o "$out" >"$out.log" 2>&1 &&
+        { [ $SAVE = 1 ] && cp "$out" "$kept"; return 0; }
+    if [ "$STRICT" != 1 ] && [ -s "$kept" ]; then
+        echo "note  $source: not built here (no C++ for WebAssembly?), running the committed $kept"
+        cp "$kept" "$out"
+        return 0
+    fi
+    cat "$out.log"
+    return 1
+}
 host() { "$CC" "${HOST_FLAGS[@]}" -I$VM/include "$@" -lm; }
 kernel_host() { host -I$K/include -I$HW/include "$@" $K/source/*.c $HW/source/*.c $VM/source/*.c; }
 
@@ -187,8 +203,25 @@ example_programs()
     done
 }
 
+# The simulator's programs (https://wasm-rtos.github.io shows them under /sd/examples): each on the pretend
+# board for its first 5 s, tour.wasm on a card where it finds itself, as there.
+example_simulator()
+{
+    local S=simulator O=$OUT/simulator
+    mkdir -p $O/sd/examples
+    for name in tour watchface i2cscan thermodial; do
+        program wasi $S/$name.c $O/$name.wasm || return 1
+    done
+    sketch $S/sketch.ino $O/sketch.wasm || return 1
+    cp $O/tour.wasm $O/sd/examples/ && (cd $O/sd && COPYFILE_DISABLE=1 tar -cf ../sd.tar examples/tour.wasm) &&
+        kernel_host programs/board.c -o $O/board || return 1
+    for name in tour watchface i2cscan thermodial sketch; do
+        run simulator/$name $O/board $O/sd.tar $O/$name.wasm
+    done
+}
+
 mkdir -p $OUT
-all="vm_hello vm_host_call vm_slices vm_wasi mini_os mini_os_avr rtos_tasks rtos_devices rtos_dylink programs"
+all="vm_hello vm_host_call vm_slices vm_wasi mini_os mini_os_avr rtos_tasks rtos_devices rtos_dylink programs simulator"
 for e in ${@:-$all}; do
     e=${e//\//_}
     e=${e//-/_}

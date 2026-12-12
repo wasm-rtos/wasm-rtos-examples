@@ -126,6 +126,21 @@ programs/onewire
     0 ms  onewire: sensor f200123456000028: 21.500 C
 ```
 
+## The simulator's programs
+
+The browser simulator at <https://wasm-rtos.github.io> puts these under
+`/sd/examples` on every start (this repository is its `examples`
+submodule). They run on its dev board, and on `programs/board.c` in CI for
+their first 5 s.
+
+| Program | Shows |
+|---|---|
+| [`tour`](simulator/tour.c) | what every board has: its own file, a computation, 256 KB of paged memory, the LED on time, a child process, the button; it prints only what must be the same everywhere, so its output on the page and on an ESP32 can be compared line by line |
+| [`watchface`](simulator/watchface.c) | a watch face for any device profile: it asks the display for its size, shape and format, and uses the inputs there are |
+| [`i2cscan`](simulator/i2cscan.c) | the devices on an I2C bus, as `i2cdetect` lists them |
+| [`thermodial`](simulator/thermodial.c) | an LM75 on I2C read, a round GC9A01 on SPI drawn by the program's own driver |
+| [`sketch`](simulator/sketch.ino) | an Arduino sketch, built with the Arduino core of [wasm-rtos-libraries](https://github.com/wasm-rtos/wasm-rtos-libraries): the LED blinks, the button counts presses through an interrupt, `Wire` reads the LM75 |
+
 ## Running them
 
 ```sh
@@ -138,7 +153,8 @@ cd wasm-rtos-examples
 Each program's `.wasm` (and a library's `.so`) is kept next to its source, so a C compiler for your
 computer is all you need: without a WebAssembly toolchain `build.sh` runs
 those. To build the programs too, you need a clang that targets
-WebAssembly with a WASI sysroot: the
+WebAssembly with a WASI sysroot (and its clang++ with libc++ for the
+sketch): the
 [WASI SDK](https://github.com/WebAssembly/wasi-sdk) (set `WASM_CC` to its
 `clang` and `WASI_SYSROOT` to its `share/wasi-sysroot`), or on macOS
 `brew install llvm wasi-libc`, which `build.sh` finds by itself. The AVR
