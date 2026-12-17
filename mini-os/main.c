@@ -25,29 +25,30 @@ enum
 static uint8_t g_levels[32];
 static unsigned g_led_on, g_idles;
 
-static int pin_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t pin_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     if (pin == BUTTON)
         g_levels[pin] = 1; /* pulled up */
-    (void)flags;
     return 0;
 }
 
-static int pin_write(void* context, uint32_t pin, uint8_t level)
+static int64_t pin_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     if (pin == LED && level && !g_levels[pin])
         ++g_led_on;
     g_levels[pin] = level;
     return 0;
 }
 
-static int pin_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t pin_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_levels[pin];
-    return 0;
+    (void)self, (void)method;
+    return g_levels[args[0]];
 }
 
 static uint32_t now_ms(void)
@@ -95,7 +96,8 @@ static int resolve(void* context, const char* module, uint32_t module_length, co
 
 int main(int argc, char** argv)
 {
-    static const HwGpioPort gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+    static const WmMethodCall pins[] = {pin_configure, pin_write, pin_read};
+    static const WmObject gpio = {&hw_gpio_port, pins};
     static const HwPin led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT, 0};
     static const HwPin button = {&hw_pin, "button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
     /* The system: the engine's register loop (2-3 times faster; programs run without it too), the board's pins. */

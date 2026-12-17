@@ -20,26 +20,29 @@ enum
 
 static uint8_t g_levels[32];
 
-static int pin_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t pin_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)flags;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     if (pin == BUTTON)
         g_levels[pin] = 1; /* pulled up */
     return 0;
 }
 
-static int pin_write(void* context, uint32_t pin, uint8_t level)
+static int64_t pin_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     g_levels[pin] = level;
     return 0;
 }
 
-static int pin_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t pin_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_levels[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_levels[pin];
 }
 
 static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -68,7 +71,8 @@ static OsTaskHandle start(const char* path, uint8_t** bytes)
 
 int main(int argc, char** argv)
 {
-    static const HwGpioPort gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+    static const WmMethodCall pins[] = {pin_configure, pin_write, pin_read};
+    static const WmObject gpio = {&hw_gpio_port, pins};
     static const HwPin led_pin = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT, 0};
     static const HwPin button_pin = {&hw_pin, "button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
     static const OsOutputPort output = {&os_output_port, NULL, write_out};
