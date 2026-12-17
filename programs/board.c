@@ -76,22 +76,22 @@ static void set_pixel(uint32_t x, uint32_t y, int lit)
     *byte = (uint8_t)(lit ? *byte | bit : *byte & ~bit);
 }
 
-static int display_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
-                              uint32_t height, uint32_t format, const void* pixels, uint32_t size)
+static int64_t display_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    const uint8_t* bits = (const uint8_t*)pixels;
+    const uint8_t* bits = (const uint8_t*)wm_args_pointer(args + 6);
+    uint32_t x = args[1], y = args[2], width = args[3], height = args[4];
     uint32_t row_bytes = (width + 7u) / 8u;
-    (void)context, (void)display, (void)format, (void)size;
+    (void)self, (void)method;
     for (uint32_t row = 0; row < height; ++row)
         for (uint32_t col = 0; col < width; ++col)
             set_pixel(x + col, y + row, bits[row * row_bytes + col / 8u] & (0x80u >> (col % 8u)));
     return 0;
 }
 
-static int display_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width,
-                             uint32_t height, uint32_t format, uint32_t color)
+static int64_t display_fill(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)display, (void)format;
+    uint32_t x = args[1], y = args[2], width = args[3], height = args[4], color = args[6];
+    (void)self, (void)method;
     for (uint32_t row = 0; row < height; ++row)
         for (uint32_t col = 0; col < width; ++col)
             set_pixel(x + col, y + row, color != 0);
@@ -99,9 +99,9 @@ static int display_fill(void* context, uint32_t display, uint32_t x, uint32_t y,
 }
 
 /* Each character is 4 x 8 pixels: '#' when any of them is lit. */
-static int display_flush(void* context, uint32_t display)
+static int64_t display_flush(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)display;
+    (void)self, (void)method, (void)args;
     printf("%5u ms  board: display \"main\"\n", now());
     for (uint32_t y = 0; y < HEIGHT; y += 8)
     {
@@ -250,22 +250,12 @@ static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t*
 }
 
 /* "leds": addressable LEDs, printed as the colors sent. */
-static int pulse_configure(void* context, uint32_t pin, uint32_t flags)
+/* configure, send (the latch: a low time), finish and release: done. */
+static int64_t pulse_send_bits(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)pin, (void)flags;
-    return 0;
-}
-
-static int pulse_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
-{
-    (void)context, (void)pin, (void)items, (void)count, (void)carrier_hz;
-    return 0; /* the latch: a low time */
-}
-
-static int pulse_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length,
-                                const uint32_t timing[4])
-{
-    (void)context, (void)pin, (void)timing;
+    const uint8_t* data = (const uint8_t*)wm_args_pointer(args + 1);
+    uint32_t length = args[1 + WM_POINTER_CELLS];
+    (void)self, (void)method;
     printf("%5u ms  board: leds", now());
     for (uint32_t i = 0; i + 2 < length; i += 3)
         printf(" %02X%02X%02X", data[i + 1], data[i], data[i + 2]); /* sent green, red, blue: shown as RGB */
@@ -273,9 +263,12 @@ static int pulse_send_bits(void* context, uint32_t pin, const uint8_t* data, uin
     return 0;
 }
 
-static void pulse_finish(void* context, uint32_t pin) { (void)context, (void)pin; }
-
-static void pulse_release(void* context, uint32_t pin) { (void)context, (void)pin; }
+/* 100 ns a tick. */
+static int64_t pulse_resolution(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method, (void)args;
+    return 100;
+}
 
 /* "enc0": an encoder turning one step a millisecond while it is open. */
 static int32_t g_count, g_low, g_high;
@@ -356,7 +349,8 @@ static const HwPin g_led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT | HW_GPIO_CA
 static const HwPin g_lcd_dc = {&hw_pin, "lcd-dc", LCD_DC, HW_GPIO_CAN_OUTPUT, 0};
 static const HwPin g_lcd_cs = {&hw_pin, "lcd-cs", LCD_CS, HW_GPIO_CAN_OUTPUT, 0};
 static const HwPin g_leds = {&hw_pin, "leds", STRIP, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0};
-static const HwDisplayPort g_display = {&hw_display_port, NULL, display_write, display_fill, display_flush, NULL};
+static const WmMethodCall g_display_calls[] = {display_write, display_fill, display_flush, NULL};
+static const WmObject g_display = {&hw_display_port, g_display_calls};
 static const HwDisplayInfo g_screen_info = {WIDTH, HEIGHT, HW_DISPLAY_RECTANGLE, HW_DISPLAY_MONO1, 0,
                                             HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_MONO1), 0, 0, 1};
 static const HwDisplay g_screen = {&hw_display, "main", 0, &g_screen_info};
@@ -383,8 +377,8 @@ static const WmObject g_pwm = {&hw_pwm_port, g_pwm_calls};
 static const WmMethodCall g_uart_calls[] = {uart_configure, uart_write, NULL};
 static const WmObject g_uart = {&hw_uart_port, g_uart_calls};
 static const HwUart g_uart1 = {&hw_uart, "uart1", 0, 115200};
-static const HwPulsePort g_pulse = {&hw_pulse_port, NULL, pulse_configure, pulse_send, pulse_send_bits, NULL,
-                                    pulse_finish, pulse_release, 100};
+static const WmMethodCall g_pulse_calls[] = {done, done, pulse_send_bits, NULL, done, done, pulse_resolution};
+static const WmObject g_pulse = {&hw_pulse_port, g_pulse_calls};
 static const WmMethodCall g_counter_calls[] = {counter_start, counter_read, counter_write, counter_watch, counter_stop};
 static const WmObject g_counter = {&hw_counter_port, g_counter_calls};
 static const HwCounterInfo g_enc0_info = {HW_COUNTER_QUADRATURE, 0};
