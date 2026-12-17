@@ -236,19 +236,17 @@ static int64_t pwm_stop(const WmObject* self, uint32_t method, const uint32_t* a
 }
 
 /* "uart1": its TX wired to its RX, so what a program sends comes back. */
-static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int64_t uart_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)uart, (void)format;
-    *out_baud = baud;
-    return 0;
+    (void)self, (void)method;
+    return args[1];
 }
 
-static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    hw_uart_receive(uart, data, size);
-    *out_written = size;
-    return 0;
+    (void)self, (void)method;
+    hw_uart_receive(args[0], (const uint8_t*)wm_args_pointer(args + 1), args[1 + WM_POINTER_CELLS]);
+    return args[1 + WM_POINTER_CELLS];
 }
 
 /* "leds": addressable LEDs, printed as the colors sent. */
@@ -382,7 +380,8 @@ static const HwDacInfo g_dac0_info = {8, 3300};
 static const HwDacChannel g_dac0 = {&hw_dac_channel, "dac0", 0, &g_dac0_info};
 static const WmMethodCall g_pwm_calls[] = {pwm_start, pwm_set_duty, done, pwm_stop};
 static const WmObject g_pwm = {&hw_pwm_port, g_pwm_calls};
-static const HwUartPort g_uart = {&hw_uart_port, NULL, uart_configure, uart_write, NULL};
+static const WmMethodCall g_uart_calls[] = {uart_configure, uart_write, NULL};
+static const WmObject g_uart = {&hw_uart_port, g_uart_calls};
 static const HwUart g_uart1 = {&hw_uart, "uart1", 0, 115200};
 static const HwPulsePort g_pulse = {&hw_pulse_port, NULL, pulse_configure, pulse_send, pulse_send_bits, NULL,
                                     pulse_finish, pulse_release, 100};
