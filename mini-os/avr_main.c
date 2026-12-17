@@ -5,9 +5,9 @@
 #include "program.wasm.h" /* made by ../build.sh from program.c */
 
 static volatile uint32_t g_ms;
-static int pin_configure(void* c, uint32_t pin, uint32_t flags) { (void)c, (void)pin, (void)flags; return 0; }
-static int pin_write(void* c, uint32_t pin, uint8_t level) { (void)c, (void)pin, (void)level; return 0; }
-static int pin_read(void* c, uint32_t pin, uint8_t* out) { (void)c, (void)pin; *out = 1; return 0; }
+/* The board's gpio port (hw.h): configure and write answer 0, read 1. */
+static int64_t pin_done(const WmObject* self, uint32_t method, const uint32_t* args) { (void)self, (void)method, (void)args; return 0; }
+static int64_t pin_read(const WmObject* self, uint32_t method, const uint32_t* args) { (void)self, (void)method, (void)args; return 1; }
 static uint32_t now_ms(void) { return g_ms; }
 
 /* WASI output dropped (a port sends it to a serial line). */
@@ -25,7 +25,8 @@ static int resolve(void* c, const char* m, uint32_t ml, const char* n, uint32_t 
 
 int main(void)
 {
-    static const HwGpioPort gpio = {&hw_gpio_port, 0, pin_configure, pin_write, pin_read};
+    static const WmMethodCall pins[] = {pin_done, pin_done, pin_read};
+    static const WmObject gpio = {&hw_gpio_port, pins};
     static const HwPin led = {&hw_pin, "led", 13, HW_GPIO_CAN_OUTPUT, 0};
     static const HwPin button = {&hw_pin, "button", 2, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
     static const WmPart* const parts[] = {&gpio.part, &led.part, &button.part};

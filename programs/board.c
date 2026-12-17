@@ -39,28 +39,31 @@ static uint32_t now(void) { return os_get_tick_ms(); }
 /* Pins: levels in an array, as a port writes registers. */
 static uint8_t g_levels[16];
 
-static int pin_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t pin_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)flags;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     if (pin == BUTTON)
         g_levels[pin] = 1; /* pulled up */
     return 0;
 }
 
-static int pin_write(void* context, uint32_t pin, uint8_t level)
+static int64_t pin_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     if (pin == LED && g_levels[pin] != level)
         printf("%5u ms  board: led %s\n", now(), level ? "on" : "off");
     g_levels[pin] = level;
     return 0;
 }
 
-static int pin_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t pin_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_levels[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_levels[pin];
 }
 
 /* Display "main": 128x64, one bit a pixel, printed when flushed. */
@@ -176,65 +179,60 @@ static int onewire_triplet(void* context, uint32_t bus, uint8_t direction, uint8
     return 0;
 }
 
-/* "battery": a 12-bit input at 3700 mV. "dac0": an 8-bit output to 3300 mV, printed. */
-static int adc_read(void* context, uint32_t channel, uint32_t* out_raw)
+/*
+ * The ports below are objects (wm.h, WmObject): each method reads its
+ * arguments from args and returns its answer (hw.h says which).
+ * "battery": a 12-bit input at 3700 mV. "dac0": an 8-bit output to 3300 mV, printed.
+ */
+static int64_t adc_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)channel;
-    *out_raw = 3700u * 4095u / 6600u;
-    return 0;
+    (void)self, (void)method;
+    return 3700u * 4095u / 6600u;
 }
 
-static int adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
+static int64_t adc_read_mv(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)channel;
-    *out_mv = 3700;
-    return 0;
+    (void)self, (void)method;
+    return 3700;
 }
 
-static int dac_start(void* context, uint32_t channel)
+static int64_t dac_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)channel;
-    return 0;
-}
-
-static int dac_write(void* context, uint32_t channel, uint32_t raw)
-{
-    (void)context, (void)channel;
+    uint32_t raw = args[1];
+    (void)self, (void)method;
     printf("%5u ms  board: dac0 at %u of 255 (%u mV)\n", now(), raw, raw * 3300u / 255u);
     return 0;
 }
 
-static void dac_stop(void* context, uint32_t channel) { (void)context, (void)channel; }
+/* A method with nothing to do: answers 0 (dac's stop, pwm's set_frequency at the frequency asked). */
+static int64_t done(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method, (void)args;
+    return 0;
+}
 
 /* PWM on "led": the duty it ends at. */
 static uint32_t g_duty, g_duty_changes;
 
-static int pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
+static int64_t pwm_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)pin;
-    *out_frequency_hz = frequency_hz;
-    g_duty = duty;
+    (void)self, (void)method;
+    g_duty = args[2];
+    return 0; /* at the frequency asked */
+}
+
+static int64_t pwm_set_duty(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    g_duty = args[1], ++g_duty_changes;
     return 0;
 }
 
-static int pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
+static int64_t pwm_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)pin;
-    g_duty = duty, ++g_duty_changes;
-    return 0;
-}
-
-static int pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
-{
-    (void)context, (void)pin;
-    *out_frequency_hz = frequency_hz;
-    return 0;
-}
-
-static void pwm_stop(void* context, uint32_t pin)
-{
-    (void)context, (void)pin;
+    (void)self, (void)method, (void)args;
     printf("%5u ms  board: pwm on led stopped after %u changes, at %u of 65535\n", now(), g_duty_changes, g_duty);
+    return 0;
 }
 
 /* "uart1": its TX wired to its RX, so what a program sends comes back. */
@@ -285,36 +283,40 @@ static void pulse_release(void* context, uint32_t pin) { (void)context, (void)pi
 static int32_t g_count, g_low, g_high;
 static int g_counting, g_watching;
 
-static int counter_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int64_t counter_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)unit, (void)mode;
-    *out_filter_ns = filter_ns;
+    (void)self, (void)method;
     g_count = 0, g_counting = 1;
-    return 0;
+    return args[2]; /* the filter as asked */
 }
 
-static int counter_read(void* context, uint32_t unit, int32_t* out_count)
+/* The count as an i64's low 32 bits (hw.h): any count, as no error is below 0 there. */
+static int64_t counter_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)unit;
-    *out_count = g_count;
-    return 0;
+    (void)self, (void)method, (void)args;
+    return (uint32_t)g_count;
 }
 
-static int counter_write(void* context, uint32_t unit, int32_t count)
+static int64_t counter_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)unit;
-    g_count = count;
+    (void)self, (void)method;
+    g_count = (int32_t)args[1];
     return 0;
 }
 
-static int counter_watch(void* context, uint32_t unit, int32_t low, int32_t high)
+static int64_t counter_watch(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)unit;
-    g_low = low, g_high = high, g_watching = 1;
+    (void)self, (void)method;
+    g_low = (int32_t)args[1], g_high = (int32_t)args[2], g_watching = 1;
     return 0;
 }
 
-static void counter_stop(void* context, uint32_t unit) { (void)context, (void)unit, g_counting = 0; }
+static int64_t counter_stop(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method, (void)args;
+    g_counting = 0;
+    return 0;
+}
 
 /* Output of each program, a line at a time with the time and its name. */
 static void write_out(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -349,7 +351,8 @@ static void world(uint32_t ms)
 }
 
 /* The board: its ports and what is on them, by the names programs ask for; a port before what needs it. */
-static const HwGpioPort g_gpio = {&hw_gpio_port, NULL, pin_configure, pin_write, pin_read};
+static const WmMethodCall g_pins[] = {pin_configure, pin_write, pin_read};
+static const WmObject g_gpio = {&hw_gpio_port, g_pins};
 static const HwPin g_button = {&hw_pin, "button-a", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
 static const HwPin g_led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, 0};
 static const HwPin g_lcd_dc = {&hw_pin, "lcd-dc", LCD_DC, HW_GPIO_CAN_OUTPUT, 0};
@@ -369,19 +372,22 @@ static const HwSpiPort g_spi = {&hw_spi_port, NULL, spi_transaction, NULL};
 static const HwSpiBus g_spi0 = {&hw_spi_bus, "spi0", 0, 40000000};
 static const HwOneWirePort g_onewire = {&hw_onewire_port, NULL, onewire_transaction, onewire_triplet, NULL};
 static const HwOneWireBus g_ow0 = {&hw_onewire_bus, "ow0", 0};
-static const HwAdcPort g_adc = {&hw_adc_port, NULL, adc_read, adc_read_mv};
+static const WmMethodCall g_adc_calls[] = {adc_read, adc_read_mv};
+static const WmObject g_adc = {&hw_adc_port, g_adc_calls};
 static const HwAdcInfo g_battery_info = {12, 6600};
 static const HwAdcChannel g_battery = {&hw_adc_channel, "battery", 0, &g_battery_info};
-static const HwDacPort g_dac = {&hw_dac_port, NULL, dac_start, dac_write, dac_stop};
+static const WmMethodCall g_dac_calls[] = {NULL, dac_write, done};
+static const WmObject g_dac = {&hw_dac_port, g_dac_calls};
 static const HwDacInfo g_dac0_info = {8, 3300};
 static const HwDacChannel g_dac0 = {&hw_dac_channel, "dac0", 0, &g_dac0_info};
-static const HwPwmPort g_pwm = {&hw_pwm_port, NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop};
+static const WmMethodCall g_pwm_calls[] = {pwm_start, pwm_set_duty, done, pwm_stop};
+static const WmObject g_pwm = {&hw_pwm_port, g_pwm_calls};
 static const HwUartPort g_uart = {&hw_uart_port, NULL, uart_configure, uart_write, NULL};
 static const HwUart g_uart1 = {&hw_uart, "uart1", 0, 115200};
 static const HwPulsePort g_pulse = {&hw_pulse_port, NULL, pulse_configure, pulse_send, pulse_send_bits, NULL,
                                     pulse_finish, pulse_release, 100};
-static const HwCounterPort g_counter = {&hw_counter_port, NULL, counter_start, counter_read, counter_write,
-                                        counter_watch, counter_stop};
+static const WmMethodCall g_counter_calls[] = {counter_start, counter_read, counter_write, counter_watch, counter_stop};
+static const WmObject g_counter = {&hw_counter_port, g_counter_calls};
 static const HwCounterInfo g_enc0_info = {HW_COUNTER_QUADRATURE, 0};
 static const HwCounter g_enc0 = {&hw_counter, "enc0", 0, &g_enc0_info};
 
