@@ -119,12 +119,17 @@ static int64_t display_flush(const WmObject* self, uint32_t method, const uint32
     return 0;
 }
 
-/* "i2c0": an LM75 at 0x48 reads 23.5 C; a register pointer, then two bytes. */
-static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
-                                const HwI2cOp* ops, uint32_t count)
+/*
+ * The buses' ports are objects too (wm.h, WmObject): one call a transaction, args (bus, then what the bus
+ * needs, then count and the ops array), as hw.h says.
+ * "i2c0": an LM75 at 0x48 reads 23.5 C; a register pointer, then two bytes.
+ */
+static int64_t i2c_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
 {
     static const uint8_t temperature[2] = {23, 0x80}; /* 23.5 C: whole degrees, then halves in the top bit */
-    (void)context, (void)bus, (void)frequency_hz;
+    uint32_t address = args[1], count = args[3];
+    const HwI2cOp* ops = (const HwI2cOp*)wm_args_pointer(args + 4);
+    (void)self, (void)method;
     if (address != 0x48)
         return -WM_ENACK;
     for (uint32_t i = 0; i < count; ++i)
@@ -135,10 +140,11 @@ static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32
 }
 
 /* "spi0": the GC9A01's commands while DC is low, their bytes while it is high. */
-static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
-                                const HwSpiOp* ops, uint32_t count)
+static int64_t spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)bus, (void)mode, (void)frequency_hz;
+    uint32_t count = args[3];
+    const HwSpiOp* ops = (const HwSpiOp*)wm_args_pointer(args + 4);
+    (void)self, (void)method;
     for (uint32_t i = 0; i < count; ++i)
         if (ops[i].kind == HW_SPI_WRITE && g_levels[LCD_DC] == 0)
             printf("%5u ms  board: GC9A01 command 0x%02X\n", now(), ops[i].write[0]);
@@ -153,9 +159,11 @@ static uint8_t g_scratchpad[9] = {0x58, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10
 static uint32_t g_search_bit;
 static int g_reading;
 
-static int onewire_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int64_t onewire_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context, (void)bus;
+    uint32_t count = args[1];
+    const HwOneWireOp* ops = (const HwOneWireOp*)wm_args_pointer(args + 2);
+    (void)self, (void)method;
     for (uint32_t i = 0; i < count; ++i)
     {
         if (ops[i].kind == HW_ONEWIRE_RESET)
@@ -171,12 +179,11 @@ static int onewire_transaction(void* context, uint32_t bus, const HwOneWireOp* o
 }
 
 /* One step of a search with one device on the bus: its bit, the complement, that bit chosen. */
-static int onewire_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+static int64_t onewire_triplet(const WmObject* self, uint32_t method, const uint32_t* args)
 {
     uint8_t bit = (uint8_t)((g_rom >> (g_search_bit++ % 64u)) & 1u);
-    (void)context, (void)bus, (void)direction;
-    *out_bits = (uint8_t)(bit | (!bit << 1) | (bit << 2));
-    return 0;
+    (void)self, (void)method, (void)args;
+    return bit | (!bit << 1) | (bit << 2);
 }
 
 /*
@@ -358,11 +365,14 @@ static const HwInputInfo g_buttons_info = {HW_INPUT_BUTTONS, 0, 0, 0, 600, 0, 0}
 static const HwInputInfo g_bezel_info = {HW_INPUT_ROTARY, 0, 0, 24, 0, 0, 0};
 static const HwInput g_buttons = {&hw_input, "buttons", BUTTONS, &g_buttons_info};
 static const HwInput g_bezel = {&hw_input, "bezel", BEZEL, &g_bezel_info};
-static const HwI2cPort g_i2c = {&hw_i2c_port, NULL, i2c_transaction, NULL};
+static const WmMethodCall g_i2c_calls[] = {i2c_transaction, NULL};
+static const WmObject g_i2c = {&hw_i2c_port, g_i2c_calls};
 static const HwI2cBus g_i2c0 = {&hw_i2c_bus, "i2c0", 0, 400000};
-static const HwSpiPort g_spi = {&hw_spi_port, NULL, spi_transaction, NULL};
+static const WmMethodCall g_spi_calls[] = {spi_transaction, NULL};
+static const WmObject g_spi = {&hw_spi_port, g_spi_calls};
 static const HwSpiBus g_spi0 = {&hw_spi_bus, "spi0", 0, 40000000};
-static const HwOneWirePort g_onewire = {&hw_onewire_port, NULL, onewire_transaction, onewire_triplet, NULL};
+static const WmMethodCall g_onewire_calls[] = {onewire_transaction, onewire_triplet, NULL};
+static const WmObject g_onewire = {&hw_onewire_port, g_onewire_calls};
 static const HwOneWireBus g_ow0 = {&hw_onewire_bus, "ow0", 0};
 static const WmMethodCall g_adc_calls[] = {adc_read, adc_read_mv};
 static const WmObject g_adc = {&hw_adc_port, g_adc_calls};
