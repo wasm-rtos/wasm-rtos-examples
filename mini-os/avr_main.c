@@ -29,7 +29,7 @@ int main(void)
     static const WmObject gpio = {&hw_gpio_port, pins};
     static const HwPin led = {&hw_pin, "led", 13, HW_GPIO_CAN_OUTPUT, 0};
     static const HwPin button = {&hw_pin, "button", 2, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
-    static const WmPart* const parts[] = {&gpio.part, &led.part, &button.part};
+    static const WmPart* const parts[] = {&wm_loop_place, &gpio.part, &led.part, &button.part};
     WmModule* module;
     WmInstance* instance;
     /* The program's store (vm decision 25): its runtime, module, instance and memory. */

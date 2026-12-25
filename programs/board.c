@@ -415,7 +415,7 @@ int main(int argc, char** argv)
     /* The system: the kernel's parts, the card (read at start, so a part made here), the board. */
     const OsTar card = {&os_tar, "/sd", image, size};
     const WmPart* const parts[] = {
-        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &wm_loop_tape, /* the loop programs run in: the tape, the fast one; wm_loop_place is the small one */
         &os_all_objects, &os_wasi.part, &g_output.part,
         &os_processes, /* spawn starts a child from the card */
         &card.part, &g_board.part,

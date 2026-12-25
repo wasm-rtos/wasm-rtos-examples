@@ -30,7 +30,7 @@ int main(int argc, char** argv)
 {
     static const OsOutputPort output = {&os_output_port, NULL, write_out};
     static const WmPart* const parts[] = {
-        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &wm_loop_tape, /* the loop programs run in: the tape, the fast one; wm_loop_place is the small one */
         &os_all_objects, &os_wasi.part, &output.part,
     };
     uint32_t size = 0;

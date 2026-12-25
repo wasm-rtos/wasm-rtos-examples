@@ -8,12 +8,12 @@
 #define WM_HAS_VALIDATION 0
 #define WM_HAS_I64 0
 #define WM_HAS_REF_TYPES 0
-/* Small programs, memory in one block, a stack given whole, one copy of each numeric function, a switch. */
+/* Small programs, memory in one block, a stack given whole, the smallest loop, no snapshots. */
 #define WM_SMALL_PROGRAMS 1
 #define WM_FRAME_SIZE 0
 #define WM_STACK_START 0u
-#define WM_INLINE_OPS 0
-#define WM_COMPUTED_GOTO 0
+#define WM_UNROLL 0
+#define WM_HAS_SNAPSHOTS 0
 /* Tables and the program in flash. */
 #define WM_ROM PROGMEM
 #define WM_ROM8(p) pgm_read_byte(p)
