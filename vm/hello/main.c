@@ -11,8 +11,8 @@ int main(int argc, char** argv)
 {
     /* The engine's texts of errors, for the messages below: a host that prints none lists none. */
     wm_part_attach(&wm_error_texts.part);
-    /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
-    wm_part_attach(&wm_fast);
+    /* The loop programs run in, a part: the tape, the fast one. wm_loop_place is the small one, for an Uno. */
+    wm_part_attach(&wm_loop_tape);
     uint32_t size = 0, args[2] = {2, 3}, result = 0;
     uint8_t* bytes = read_file(argc > 1 ? argv[1] : "program.wasm", &size);
     WmStore* store = wm_store_new(NULL);                         /* what the program makes is the store's */

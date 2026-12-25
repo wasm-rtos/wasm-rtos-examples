@@ -100,8 +100,8 @@ int main(int argc, char** argv)
     static const WmObject gpio = {&hw_gpio_port, pins};
     static const HwPin led = {&hw_pin, "led", LED, HW_GPIO_CAN_OUTPUT, 0};
     static const HwPin button = {&hw_pin, "button", BUTTON, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0};
-    /* The system: the engine's register loop (2-3 times faster; programs run without it too), the board's pins. */
-    static const WmPart* const parts[] = {&wm_fast, &gpio.part, &led.part, &button.part, &wm_error_texts.part,
+    /* The system: the loop programs run in (in place, the small one; wm_loop_tape is the fast one), the board's pins. */
+    static const WmPart* const parts[] = {&wm_loop_place, &gpio.part, &led.part, &button.part, &wm_error_texts.part,
                                           &hw_error_texts.part};
     WmModule* module = NULL;
     WmInstance* instance = NULL;

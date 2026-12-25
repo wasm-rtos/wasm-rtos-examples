@@ -43,8 +43,8 @@ int main(int argc, char** argv)
 {
     /* The engine's texts of errors, for the messages below: a host that prints none lists none. */
     wm_part_attach(&wm_error_texts.part);
-    /* The engine's register loop, a part: programs 2-3 times faster (they run without it too). */
-    wm_part_attach(&wm_fast);
+    /* The loop programs run in, a part: the tape, the fast one. wm_loop_place is the small one, for an Uno. */
+    wm_part_attach(&wm_loop_tape);
     static const uint8_t i32[] = {WM_I32};
     static const uint32_t degrees = 31;
     uint32_t size = 0, result = 0;

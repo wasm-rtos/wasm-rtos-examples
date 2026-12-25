@@ -60,7 +60,7 @@ int main(int argc, char** argv)
 
     const OsDylinkLibrary libtext = {&os_dylink_library, "libtext.so", library, library_size}; /* by the name the program needs */
     const WmPart* const parts[] = {
-        &wm_fast, &os_all_objects, &os_wasi.part, &output.part,
+        &wm_loop_tape, &os_all_objects, &os_wasi.part, &output.part,
         &os_dylink_loader.part, /* dylink.0 programs */
         &libtext.part,
         &wm_error_texts.part, &os_error_texts.part, &dylink_error_texts.part, /* texts of errors, for the messages */

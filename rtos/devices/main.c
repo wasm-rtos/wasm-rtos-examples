@@ -78,7 +78,7 @@ int main(int argc, char** argv)
     static const OsOutputPort output = {&os_output_port, NULL, write_out};
     /* The system: the kernel's parts, then the board: its pins, by name. */
     static const WmPart* const parts[] = {
-        &wm_fast, /* the register loop: programs 2-3 times faster (they run without it too) */
+        &wm_loop_tape, /* the loop programs run in: the tape, the fast one; wm_loop_place is the small one */
         &os_all_objects, &os_wasi.part, &output.part,
         &gpio.part, &led_pin.part, &button_pin.part,
     };
